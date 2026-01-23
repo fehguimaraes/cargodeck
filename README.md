@@ -1,73 +1,76 @@
-# React + TypeScript + Vite
+# ✈️ Freight Dispatch Companion
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A web-based **cargo manifest and freight dispatch companion** built for flight simulation enthusiasts who want something more realistic than spreadsheets — without the bloat of full airline management sims.
 
-Currently, two official plugins are available:
+This project focuses on **cargo operations, manifests, and dispatch flow**, designed to feel like a real-world freight desk rather than a game menu.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+🌐 **Live App**  
+https://joemcf09.github.io/freight-dispatch-companion/#/
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## What This Is
 
-## Expanding the ESLint configuration
+Freight Dispatch Companion is a lightweight dispatch tool intended to support:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- Cargo flight planning
+- Manifest visualization
+- Operational history tracking
+- A clean, modern interface that stays out of the way
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+It’s built to complement flight simulators (MSFS, X-Plane, etc.), not replace them.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Key Features
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+- 📊 **Dashboard**  
+  High-level operational overview with a clean, distraction-free layout.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- 📦 **Cargo Manifest View**  
+  Structured manifests designed around real-world cargo operations.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- 🕘 **History Tracking**  
+  Review previous operations and dispatch activity.
+
+- 🎨 **Dark, Professional UI**  
+  No gimmicks. No neon. Just something that feels like a real ops tool.
+
+---
+
+## Tech Stack
+
+- **React + TypeScript**
+- **Vite** (fast builds, simple config)
+- **Tailwind CSS**
+- **React Router**
+- **GitHub Pages** for deployment
+
+This project is intentionally front-end focused and lightweight.
+
+---
+
+## Deployment
+
+The app is automatically deployed using **GitHub Actions**.
+
+Every push to `main`:
+- Builds the app
+- Publishes it to GitHub Pages
+- Updates the live site
+
+Live URL format:
+https://joemcf09.github.io/freight-dispatch-companion/#/
+
+---
+
+## Local Development
+
+If you want to run it locally:
+
+```bash
+npm install
+npm run dev
+Then open:
+
+http://localhost:5173
