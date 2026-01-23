@@ -5,14 +5,13 @@ import path from 'path'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  base: "/freight-dispatch-companion/",
   server: {
-    hmr: {
-      overlay: false,
-    },
+    hmr: { overlay: false },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     }
   }
 })
