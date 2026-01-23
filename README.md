@@ -3,6 +3,13 @@
 A web-based cargo manifest and freight dispatch companion built for flight simulation enthusiasts who want something more realistic than spreadsheets — without the overhead of a full airline management sim.
 
 This project focuses on cargo operations and dispatch flow, designed to feel like a real-world freight desk rather than a game menu.
+<img width="1897" height="963" alt="Screenshot 2026-01-23 154247" src="https://github.com/user-attachments/assets/a1e5550e-1707-45b9-b7ec-2a82762325c8" />
+<img width="1895" height="953" alt="Screenshot 2026-01-23 154330" src="https://github.com/user-attachments/assets/b16490bd-7adf-45f3-afcd-6cb199dee149" />
+<img width="1882" height="817" alt="Screenshot 2026-01-23 154344" src="https://github.com/user-attachments/assets/c003ce8d-b143-4aa8-a869-31f47abd57ad" />
+<img width="1309" height="836" alt="Screenshot 2026-01-23 154357" src="https://github.com/user-attachments/assets/66a99ab9-164b-4715-ba76-2c142d6a121f" />
+<img width="1437" height="695" alt="Screenshot 2026-01-23 154404" src="https://github.com/user-attachments/assets/4889a507-0b8e-439b-8425-4036f7735709" />
+<img width="1316" height="881" alt="Screenshot 2026-01-23 154421" src="https://github.com/user-attachments/assets/fbc4628f-ce81-4595-a366-dff75364ebaa" />
+<img width="1152" height="877" alt="Screenshot 2026-01-23 154432" src="https://github.com/user-attachments/assets/d965fa36-2d5f-4d42-92f1-061a969fa3ad" />
 
 🌐 **Live App**
 https://joemcf09.github.io/freight-dispatch-companion/#/
