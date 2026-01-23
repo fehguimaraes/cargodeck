@@ -1,0 +1,87 @@
+{
+  "name": "CargoManifest",
+  "type": "object",
+  "properties": {
+    "flight_id": {
+      "type": "string",
+      "description": "Reference to Flight entity"
+    },
+    "manifest_number": {
+      "type": "string",
+      "description": "Unique manifest reference number"
+    },
+    "uld_list": {
+      "type": "array",
+      "description": "Array of ULD objects with details",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uld_id": {
+            "type": "string"
+          },
+          "uld_type": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          },
+          "cargo_description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "shipper": {
+            "type": "object"
+          },
+          "consignee": {
+            "type": "object"
+          },
+          "awb_number": {
+            "type": "string"
+          },
+          "temp_requirement": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "section_weights": {
+      "type": "object",
+      "description": "Weight totals by aircraft section"
+    },
+    "total_weight": {
+      "type": "number"
+    },
+    "cg_position": {
+      "type": "number",
+      "description": "Estimated CG position percentage"
+    },
+    "dispatcher_remarks": {
+      "type": "string"
+    },
+    "special_cargo_notes": {
+      "type": "string"
+    },
+    "notoc_required": {
+      "type": "boolean",
+      "default": false
+    },
+    "notoc_items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "flight_id",
+    "manifest_number"
+  ]
+}

@@ -1,0 +1,474 @@
+import React, { useState, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { 
+  Plane, Package, FileText, RefreshCw, 
+  AlertTriangle, Loader2, Sparkles, History,
+  Pencil, ShieldCheck
+} from 'lucide-react';
+import { createPageUrl } from '@/utils';
+
+import SimBriefImport from '@/components/cargo/SimBriefImport';
+import ManualFlightEntry from '@/components/cargo/ManualFlightEntry';
+import FlightInfoCard from '@/components/cargo/FlightInfoCard';
+import CargoConfigPanel from '@/components/cargo/CargoConfigPanel';
+import PayloadUtilization from '@/components/cargo/PayloadUtilization';
+import AircraftDiagram from '@/components/cargo/AircraftDiagram';
+import EditableULDList from '@/components/cargo/EditableULDList';
+import DispatcherRemarks from '@/components/cargo/DispatcherRemarks';
+import DocumentExport from '@/components/cargo/DocumentExport';
+import ValidationDisplay from '@/components/cargo/ValidationDisplay';
+import ScenarioSelector from '@/components/cargo/ScenarioSelector';
+import { generateCargoLoad, generateManifestNumber } from '@/components/cargo/CargoGenerator';
+import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from '@/components/cargo/ValidationEngine';
+import { getPreset, getScenario, applyScenarioToRemarks } from '@/components/cargo/ScenarioGenerator';
+import { getAircraftConfig } from '@/components/cargo/AircraftData';
+
+export default function Dashboard() {
+  const [flightData, setFlightData] = useState(null);
+  const [cargoData, setCargoData] = useState(null);
+  const [manifestNumber, setManifestNumber] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [selectedScenario, setSelectedScenario] = useState(null);
+  const [selectedPreset, setSelectedPreset] = useState(null);
+  
+  const [config, setConfig] = useState({
+    cargoMode: 'mixed',
+    primaryCategory: 'general_freight',
+    displayUnit: 'KG',
+    useRealWorldCompanies: false
+  });
+
+  // Validation results - recalculated when cargo changes
+  const validationResults = useMemo(() => {
+    if (!cargoData || !flightData) return null;
+    const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
+    return validateCargoLoad(cargoData.ulds, {
+      cgPosition: cargoData.cgPosition,
+      cgRange: cargoData.cgRange,
+      sectionWeights: cargoData.sectionWeights
+    });
+  }, [cargoData, flightData]);
+
+  const handleSimBriefImport = useCallback((data) => {
+    setFlightData(data);
+    setCargoData(null);
+    setManifestNumber(null);
+    
+    // Auto-detect unit from SimBrief
+    if (data.payload_unit) {
+      setConfig(prev => ({ ...prev, displayUnit: data.payload_unit }));
+    }
+  }, []);
+
+  const generateCargo = useCallback((preserveLocked = false) => {
+    if (!flightData) return;
+    
+    setIsGenerating(true);
+    
+    // Get locked ULDs if preserving
+    const lockedUlds = preserveLocked && cargoData 
+      ? cargoData.ulds.filter(u => u.locked)
+      : [];
+    const lockedWeight = lockedUlds.reduce((sum, u) => sum + u.weight, 0);
+    
+    // Small delay for UX
+    setTimeout(() => {
+      // Apply scenario settings if selected
+      const scenario = selectedScenario ? getScenario(selectedScenario) : null;
+      const effectiveCargoMode = scenario?.forceCategories ? 'single' : config.cargoMode;
+      const effectivePrimaryCategory = scenario?.forceCategories 
+        ? scenario.cargoCategories[0] 
+        : config.primaryCategory;
+
+      const cargo = generateCargoLoad({
+        aircraftType: flightData.aircraft_type,
+        totalPayload: flightData.total_payload - lockedWeight,
+        payloadUnit: flightData.payload_unit,
+        cargoMode: effectiveCargoMode,
+        primaryCategory: effectivePrimaryCategory,
+        useRealWorldCompanies: config.useRealWorldCompanies,
+        scenario: scenario
+      });
+      
+      // Merge locked ULDs back in
+      if (lockedUlds.length > 0) {
+        cargo.ulds = [...lockedUlds, ...cargo.ulds];
+        const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
+        cargo.totalWeight = cargo.ulds.reduce((sum, u) => sum + u.weight, 0);
+        cargo.cgPosition = recalculateCG(cargo.ulds, aircraftConfig);
+        cargo.sectionWeights = recalculateSectionWeights(cargo.ulds, aircraftConfig);
+        cargo.payloadUtilization = Math.round((cargo.totalWeight / aircraftConfig.maxPayload) * 100);
+      }
+
+      // Apply scenario remarks
+      if (scenario) {
+        cargo.remarks = applyScenarioToRemarks(cargo.remarks, selectedScenario);
+        cargo.scenarioNote = scenario.documentNotes;
+      }
+      
+      setCargoData(cargo);
+      setManifestNumber(generateManifestNumber());
+      setIsGenerating(false);
+    }, 500);
+  }, [flightData, config, cargoData, selectedScenario]);
+
+  const regenerateCargo = useCallback(() => {
+    generateCargo(true); // Preserve locked ULDs
+  }, [generateCargo]);
+
+  // Handle ULD updates in edit mode
+  const handleUldUpdate = useCallback((updatedUld) => {
+    if (!cargoData) return;
+    
+    const newUlds = cargoData.ulds.map(u => 
+      u.uld_id === updatedUld.uld_id ? updatedUld : u
+    );
+    
+    const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
+    const newTotalWeight = newUlds.reduce((sum, u) => sum + u.weight, 0);
+    const newCgPosition = recalculateCG(newUlds, aircraftConfig);
+    const newSectionWeights = recalculateSectionWeights(newUlds, aircraftConfig);
+    
+    setCargoData({
+      ...cargoData,
+      ulds: newUlds,
+      totalWeight: newTotalWeight,
+      cgPosition: Math.round(newCgPosition * 10) / 10,
+      sectionWeights: newSectionWeights,
+      payloadUtilization: Math.round((newTotalWeight / aircraftConfig.maxPayload) * 100)
+    });
+  }, [cargoData, flightData]);
+
+  // Handle preset selection
+  const handlePresetChange = useCallback((presetId) => {
+    const preset = getPreset(presetId);
+    if (!preset) return;
+    
+    setSelectedPreset(presetId);
+    setConfig(prev => ({
+      ...prev,
+      cargoMode: preset.cargoMode || prev.cargoMode,
+      primaryCategory: preset.primaryCategory || prev.primaryCategory
+    }));
+    if (preset.scenario) {
+      setSelectedScenario(preset.scenario);
+    }
+  }, []);
+
+  const handleClearScenario = useCallback(() => {
+    setSelectedScenario(null);
+    setSelectedPreset(null);
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+      {/* Header */}
+      <header className="border-b border-slate-800 bg-slate-900/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-blue-600 rounded-lg p-2">
+                <Package className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-white">Freight Dispatch</h1>
+                <p className="text-xs text-slate-400">Cargo Operations Manifest Generator</p>
+              </div>
+            </div>
+            
+            {cargoData && (
+              <div className="flex items-center gap-3">
+                {/* Edit Mode Toggle */}
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 rounded-lg border border-slate-700">
+                  <Pencil className={`w-4 h-4 ${editMode ? 'text-blue-400' : 'text-slate-500'}`} />
+                  <Label htmlFor="edit-mode" className="text-xs text-slate-400 cursor-pointer">Edit</Label>
+                  <Switch 
+                    id="edit-mode"
+                    checked={editMode}
+                    onCheckedChange={setEditMode}
+                  />
+                </div>
+                
+                <DocumentExport 
+                  flightData={flightData}
+                  cargoData={cargoData}
+                  manifestNumber={manifestNumber}
+                  displayUnit={config.displayUnit?.toLowerCase() as 'kg' | 'lbs'}
+                  scenarioNote={cargoData.scenarioNote}
+                />
+                <Button 
+                  variant="outline" 
+                  onClick={regenerateCargo}
+                  className="border-slate-600 text-slate-300 hover:bg-slate-800"
+                >
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  Regenerate
+                </Button>
+              </div>
+            )}
+            
+            <Link to={createPageUrl('History')}>
+              <Button variant="ghost" className="text-slate-400 hover:text-white">
+                <History className="w-4 h-4 mr-2" />
+                History
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Disclaimer */}
+      <div className="max-w-7xl mx-auto px-4 py-2">
+        <Alert className="bg-slate-800/50 border-slate-700">
+          <AlertTriangle className="h-4 w-4 text-amber-400" />
+          <AlertDescription className="text-slate-400 text-xs">
+            <strong className="text-slate-300">Simulation Only:</strong> All company names, cargo details, and documents are fictional and generated for flight simulation purposes. 
+            No affiliation with any real companies is implied. This tool does not control simulator systems.
+          </AlertDescription>
+        </Alert>
+      </div>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        {!flightData ? (
+          // Initial State - Import Flight
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="space-y-6">
+              <SimBriefImport onImport={handleSimBriefImport} />
+              <ManualFlightEntry onSubmit={handleSimBriefImport} />
+              
+              <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-800">
+                <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                  <Plane className="w-5 h-5 text-blue-400" />
+                  Getting Started
+                </h2>
+                <ol className="space-y-3 text-sm text-slate-400">
+                  <li className="flex items-start gap-3">
+                    <span className="bg-blue-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                    <span>Create a flight plan in SimBrief with your desired cargo payload</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="bg-blue-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                    <span>Import the flight using your Pilot ID or OFP ID above</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="bg-blue-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                    <span>Configure cargo type (mixed or single commodity)</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="bg-blue-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
+                    <span>Generate realistic ULD distribution and documentation</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            
+            <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-800">
+              <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <FileText className="w-5 h-5 text-blue-400" />
+                Supported Features
+              </h2>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="space-y-2">
+                  <h3 className="text-slate-300 font-medium">Aircraft</h3>
+                  <ul className="text-slate-500 space-y-1">
+                    <li>• Boeing 777F</li>
+                    <li>• Boeing 747-8F</li>
+                    <li>• Airbus A330-300F</li>
+                    <li>• MD-11F</li>
+                    <li>• Boeing 767-300F</li>
+                  </ul>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-slate-300 font-medium">Cargo Types</h3>
+                  <ul className="text-slate-500 space-y-1">
+                    <li>• General Freight</li>
+                    <li>• Pharmaceuticals</li>
+                    <li>• Seafood/Perishables</li>
+                    <li>• Electronics</li>
+                    <li>• Dangerous Goods</li>
+                    <li>• And more...</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : !cargoData ? (
+          // Flight Imported - Configure and Generate
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 space-y-6">
+              <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
+              <CargoConfigPanel config={config} onChange={setConfig} />
+              
+              <Button 
+                onClick={() => generateCargo(false)} 
+                className="w-full bg-blue-600 hover:bg-blue-700 h-12 text-lg"
+                disabled={isGenerating}
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-5 h-5 mr-2" />
+                    Generate Cargo Manifest
+                  </>
+                )}
+              </Button>
+            </div>
+            
+            <div className="lg:col-span-2 space-y-6">
+              <ScenarioSelector
+                selectedScenario={selectedScenario}
+                selectedPreset={selectedPreset}
+                onScenarioChange={setSelectedScenario}
+                onPresetChange={handlePresetChange}
+                onClear={handleClearScenario}
+              />
+              
+              <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-800 flex items-center justify-center min-h-[200px]">
+                <div className="text-center">
+                  <Package className="w-16 h-16 text-slate-700 mx-auto mb-4" />
+                  <h3 className="text-xl font-semibold text-slate-400">Ready to Generate</h3>
+                  <p className="text-slate-500 mt-2 max-w-md">
+                    Configure your cargo preferences and click "Generate Cargo Manifest" to create 
+                    a realistic ULD distribution with shipper/consignee details.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          // Cargo Generated - Full View
+          <div className="space-y-6">
+            {/* Top Section - Flight Info and Summary */}
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+              <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
+              <div className="lg:col-span-2">
+                <AircraftDiagram cargoData={cargoData} displayUnit={config.displayUnit} />
+              </div>
+              <PayloadUtilization cargoData={cargoData} displayUnit={config.displayUnit} />
+            </div>
+            
+            {/* Validation Summary */}
+            {validationResults && (
+              <ValidationDisplay validationResults={validationResults} />
+            )}
+
+            {/* Tabbed Content */}
+            <Tabs defaultValue="ulds" className="w-full">
+              <TabsList className="bg-slate-800 border border-slate-700">
+                <TabsTrigger value="ulds" className="data-[state=active]:bg-blue-600">
+                  <Package className="w-4 h-4 mr-2" />
+                  ULD Details
+                  {editMode && <Pencil className="w-3 h-3 ml-1 text-blue-400" />}
+                </TabsTrigger>
+                <TabsTrigger value="remarks" className="data-[state=active]:bg-blue-600">
+                  <FileText className="w-4 h-4 mr-2" />
+                  Remarks
+                  {cargoData.notocRequired && (
+                    <AlertTriangle className="w-4 h-4 ml-2 text-amber-400" />
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="validation" className="data-[state=active]:bg-blue-600">
+                  <ShieldCheck className="w-4 h-4 mr-2" />
+                  Validation
+                  {validationResults && !validationResults.isValid && (
+                    <AlertTriangle className="w-4 h-4 ml-2 text-amber-400" />
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="config" className="data-[state=active]:bg-blue-600">
+                  Settings
+                </TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="ulds" className="mt-4">
+                <EditableULDList 
+                  ulds={cargoData.ulds} 
+                  displayUnit={config.displayUnit}
+                  groupBySection={true}
+                  onUldUpdate={handleUldUpdate}
+                  aircraftType={flightData.aircraft_type}
+                  editMode={editMode}
+                />
+              </TabsContent>
+              
+              <TabsContent value="remarks" className="mt-4">
+                <DispatcherRemarks cargoData={cargoData} />
+              </TabsContent>
+
+              <TabsContent value="validation" className="mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <ValidationDisplay validationResults={validationResults} />
+                  <ScenarioSelector
+                    selectedScenario={selectedScenario}
+                    selectedPreset={selectedPreset}
+                    onScenarioChange={setSelectedScenario}
+                    onPresetChange={handlePresetChange}
+                    onClear={handleClearScenario}
+                  />
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="config" className="mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <CargoConfigPanel config={config} onChange={setConfig} />
+                  <div className="bg-slate-900 border border-slate-700 rounded-lg p-6">
+                    <h3 className="text-white font-medium mb-4">Quick Actions</h3>
+                    <div className="space-y-3">
+                      <Button 
+                        onClick={regenerateCargo}
+                        variant="outline"
+                        className="w-full border-slate-600 text-slate-300"
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Regenerate (Keep Locked ULDs)
+                      </Button>
+                      <Button 
+                        onClick={() => generateCargo(false)}
+                        variant="outline"
+                        className="w-full border-slate-600 text-slate-300"
+                      >
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Full Regenerate
+                      </Button>
+                      <Button 
+                        onClick={() => {
+                          setFlightData(null);
+                          setCargoData(null);
+                          setSelectedScenario(null);
+                          setSelectedPreset(null);
+                        }}
+                        variant="outline"
+                        className="w-full border-slate-600 text-slate-300"
+                      >
+                        <Plane className="w-4 h-4 mr-2" />
+                        Import New Flight
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-800 mt-auto py-4 bg-slate-900/50">
+        <div className="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+          Freight Dispatch is a simulation tool for flight simulation enthusiasts. 
+          Not affiliated with any real airlines, cargo operators, or logistics companies.
+        </div>
+      </footer>
+    </div>
+  );
+}

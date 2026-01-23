@@ -1,0 +1,241 @@
+// Cargo categories with descriptions, temp requirements, and generation data
+
+export const CARGO_CATEGORIES = {
+  general_freight: {
+    name: "General Freight",
+    code: "GEN",
+    description: "Mixed general cargo and consolidated freight",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Consolidated freight - various goods",
+      "Mixed commercial shipment",
+      "General merchandise",
+      "Retail goods assortment",
+      "Consumer products",
+      "Household goods",
+      "Building materials",
+      "Office supplies and equipment",
+      "Hardware and tools",
+      "Packaging materials"
+    ],
+    weightRange: { min: 0.4, max: 0.95 } // Multiplier of max ULD weight
+  },
+  pharmaceuticals: {
+    name: "Pharmaceuticals",
+    code: "PIL",
+    description: "Temperature-controlled pharmaceutical products",
+    tempControlled: true,
+    tempRange: "+2°C to +8°C",
+    tempAdvisory: "Maintain cold chain integrity. Do not expose to direct sunlight. Temperature excursion limits: max 30 minutes outside range.",
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Temperature-sensitive vaccines",
+      "Biopharmaceutical products",
+      "Clinical trial materials",
+      "Insulin shipment",
+      "Blood plasma derivatives",
+      "Oncology medications",
+      "Immunotherapy products",
+      "Diagnostic reagents",
+      "Medical biologics",
+      "Specialty pharmaceuticals"
+    ],
+    weightRange: { min: 0.3, max: 0.7 }
+  },
+  seafood: {
+    name: "Seafood & Perishables",
+    code: "PER",
+    description: "Fresh and frozen seafood, perishable goods",
+    tempControlled: true,
+    tempRange: "-18°C to +4°C",
+    tempAdvisory: "Fresh seafood: 0°C to +4°C. Frozen product: -18°C or below. Handle with care - time-sensitive cargo.",
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Fresh Atlantic salmon",
+      "Live lobster shipment",
+      "Frozen tuna loins",
+      "Fresh oysters - temperature critical",
+      "King crab legs - frozen",
+      "Fresh prawns",
+      "Sashimi-grade fish",
+      "Live shellfish",
+      "Fresh fish fillets",
+      "Frozen seafood mix"
+    ],
+    weightRange: { min: 0.5, max: 0.85 }
+  },
+  electronics: {
+    name: "Electronics",
+    code: "ELE",
+    description: "Consumer and industrial electronics",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    lithiumBattery: true,
+    descriptions: [
+      "Smartphones and tablets",
+      "Computer components",
+      "Server equipment",
+      "Networking hardware",
+      "Consumer electronics",
+      "Display panels",
+      "Semiconductor wafers",
+      "Medical electronics",
+      "Industrial sensors",
+      "Communication equipment"
+    ],
+    weightRange: { min: 0.3, max: 0.75 }
+  },
+  industrial_machinery: {
+    name: "Industrial Machinery",
+    code: "MCH",
+    description: "Heavy industrial equipment and machinery parts",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "CNC machine components",
+      "Industrial pump assembly",
+      "Turbine parts",
+      "Hydraulic systems",
+      "Manufacturing equipment",
+      "Precision tooling",
+      "Generator components",
+      "Compressor units",
+      "Industrial robotics",
+      "Mining equipment parts"
+    ],
+    weightRange: { min: 0.7, max: 0.98 }
+  },
+  automotive: {
+    name: "Automotive Parts",
+    code: "AUT",
+    description: "Vehicle components and spare parts",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Engine components",
+      "Transmission assemblies",
+      "Body panels",
+      "Electronic control units",
+      "Suspension parts",
+      "Brake system components",
+      "Interior trim parts",
+      "Lighting assemblies",
+      "Exhaust systems",
+      "Wheel assemblies"
+    ],
+    weightRange: { min: 0.5, max: 0.9 }
+  },
+  textiles: {
+    name: "Textiles & Garments",
+    code: "TEX",
+    description: "Clothing, fabrics, and textile products",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Ready-to-wear garments",
+      "Fabric rolls",
+      "Fashion apparel",
+      "Sportswear collection",
+      "Luxury textiles",
+      "Technical fabrics",
+      "Home textiles",
+      "Leather goods",
+      "Footwear shipment",
+      "Accessories and bags"
+    ],
+    weightRange: { min: 0.2, max: 0.6 }
+  },
+  dangerous_goods: {
+    name: "Dangerous Goods",
+    code: "DGR",
+    description: "Hazardous materials - requires NOTOC",
+    tempControlled: false,
+    hazmat: true,
+    notocRequired: true,
+    dgClasses: ["Class 3 - Flammable Liquids", "Class 8 - Corrosives", "Class 9 - Miscellaneous"],
+    descriptions: [
+      "Lithium batteries (Section II)",
+      "Industrial chemicals",
+      "Paint and coatings",
+      "Aerosol products",
+      "Cleaning agents",
+      "Adhesives and sealants",
+      "Fuel additives",
+      "Laboratory chemicals",
+      "Cosmetic products (flammable)",
+      "Batteries (wet)"
+    ],
+    weightRange: { min: 0.3, max: 0.7 }
+  },
+  live_animals: {
+    name: "Live Animals",
+    code: "AVI",
+    description: "Live animal transport - special handling",
+    tempControlled: true,
+    tempRange: "+15°C to +25°C",
+    tempAdvisory: "Maintain adequate ventilation. Avoid temperature extremes. Handle with care - live cargo.",
+    hazmat: false,
+    notocRequired: true,
+    descriptions: [
+      "Breeding livestock",
+      "Day-old chicks",
+      "Tropical fish",
+      "Racing horses",
+      "Zoo animals",
+      "Laboratory animals",
+      "Exotic birds",
+      "Domestic pets",
+      "Aquarium specimens",
+      "Breeding poultry"
+    ],
+    weightRange: { min: 0.2, max: 0.5 }
+  },
+  ecommerce: {
+    name: "E-Commerce",
+    code: "ECM",
+    description: "Express parcels and e-commerce shipments",
+    tempControlled: false,
+    hazmat: false,
+    notocRequired: false,
+    descriptions: [
+      "Express parcels - consolidated",
+      "Online retail orders",
+      "Cross-border e-commerce",
+      "Same-day delivery packages",
+      "Marketplace shipments",
+      "Direct-to-consumer goods",
+      "Return merchandise",
+      "Priority mail",
+      "Small packet post",
+      "Express documents"
+    ],
+    weightRange: { min: 0.3, max: 0.8 }
+  }
+};
+
+export const getRandomDescription = (category, usedDescriptions = []) => {
+  const cat = CARGO_CATEGORIES[category];
+  if (!cat) return "General cargo";
+  
+  const available = cat.descriptions.filter(d => !usedDescriptions.includes(d));
+  if (available.length === 0) return cat.descriptions[Math.floor(Math.random() * cat.descriptions.length)];
+  
+  return available[Math.floor(Math.random() * available.length)];
+};
+
+export const getRandomWeight = (category, maxWeight) => {
+  const cat = CARGO_CATEGORIES[category];
+  if (!cat) return maxWeight * 0.7;
+  
+  const { min, max } = cat.weightRange;
+  const multiplier = min + (Math.random() * (max - min));
+  return Math.round(maxWeight * multiplier);
+};

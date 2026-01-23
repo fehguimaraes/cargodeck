@@ -1,0 +1,82 @@
+{
+  "name": "Flight",
+  "type": "object",
+  "properties": {
+    "simbrief_ofp_id": {
+      "type": "string",
+      "description": "SimBrief OFP ID"
+    },
+    "flight_number": {
+      "type": "string",
+      "description": "Flight number (e.g., GTI8702)"
+    },
+    "origin": {
+      "type": "string",
+      "description": "Origin ICAO code"
+    },
+    "destination": {
+      "type": "string",
+      "description": "Destination ICAO code"
+    },
+    "aircraft_type": {
+      "type": "string",
+      "description": "Aircraft ICAO code (e.g., B77F, B748)"
+    },
+    "aircraft_name": {
+      "type": "string",
+      "description": "Full aircraft name"
+    },
+    "total_payload": {
+      "type": "number",
+      "description": "Total payload weight"
+    },
+    "payload_unit": {
+      "type": "string",
+      "enum": [
+        "KG",
+        "LBS"
+      ],
+      "default": "KG"
+    },
+    "cargo_mode": {
+      "type": "string",
+      "enum": [
+        "mixed",
+        "single"
+      ],
+      "default": "mixed"
+    },
+    "primary_category": {
+      "type": "string",
+      "description": "Primary cargo category for single-commodity mode"
+    },
+    "route": {
+      "type": "string",
+      "description": "Flight route string"
+    },
+    "flight_time": {
+      "type": "string",
+      "description": "Estimated flight time"
+    },
+    "departure_time": {
+      "type": "string",
+      "description": "Scheduled departure time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "planned",
+        "dispatched",
+        "completed"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "flight_number",
+    "origin",
+    "destination",
+    "aircraft_type"
+  ]
+}
