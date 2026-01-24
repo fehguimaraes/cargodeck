@@ -283,6 +283,8 @@ export default function Dashboard() {
                     <li>• Airbus A330-300F</li>
                     <li>• MD-11F</li>
                     <li>• Boeing 767-300F</li>
+                    <li>• and more...</li>
+                      
                   </ul>
                 </div>
                 <div className="space-y-2">
