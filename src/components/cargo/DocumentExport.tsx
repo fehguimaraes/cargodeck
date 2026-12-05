@@ -160,6 +160,7 @@ function generatePlainTextManifest(flightData, cargoData, manifestNumber, displa
   lines.push(divider);
   lines.push('CARGO MANIFEST - SIMULATION DOCUMENT');
   lines.push(`Manifest: ${manifestNumber}`);
+  if (cargoData.seed) lines.push(`Seed: ${cargoData.seed}`);
   lines.push(divider);
   lines.push('');
   lines.push(`Flight: ${flightData.flight_number}`);

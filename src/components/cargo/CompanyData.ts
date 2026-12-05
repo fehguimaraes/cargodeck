@@ -1,5 +1,8 @@
 // Fictional and real-world company data for shipper/consignee generation
 
+import { mathRng } from './Random';
+import type { Rng } from './Random';
+
 export const FICTIONAL_COMPANIES = {
   general_freight: {
     shippers: [
@@ -246,8 +249,6 @@ export const REAL_WORLD_COMPANIES: Record<
   }
 };
 
-// Helper: pick random without repeats
-const pickRandom = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 export const getRandomCompany = (
   category: string,
@@ -257,13 +258,16 @@ export const getRandomCompany = (
     useRealWorld?: boolean;     // enable real-world pool
     realWorldWeight?: number;   // 0..1 chance to pick from real-world when enabled
     allowFallbackRepeat?: boolean;
+    rng?: Rng;
   } = {}
 ) => {
   const {
     useRealWorld = false,
     realWorldWeight = 0.35,
-    allowFallbackRepeat = true
+    allowFallbackRepeat = true,
+    rng = mathRng
   } = options;
+  const pickRandom = <T,>(arr: T[]) => rng.pick(arr);
 
   const ficCat = FICTIONAL_COMPANIES[category] || FICTIONAL_COMPANIES.general_freight;
   const ficList = type === "shipper" ? ficCat.shippers : ficCat.consignees;
@@ -272,7 +276,7 @@ export const getRandomCompany = (
   const realList = realCat ? (type === "shipper" ? realCat.shippers : realCat.consignees) : [];
 
   const pool =
-    useRealWorld && realList.length > 0 && Math.random() < realWorldWeight
+    useRealWorld && realList.length > 0 && rng.chance(realWorldWeight)
       ? realList
       : ficList;
 
@@ -292,12 +296,12 @@ export const getRandomCompany = (
 
 // Generate realistic AWB (Air Waybill) number
 // Format: XXX-XXXXXXXX (3-digit airline prefix + 8-digit serial)
-export const generateAWBNumber = () => {
+export const generateAWBNumber = (rng: Rng = mathRng) => {
   const airlinePrefixes = [
     '020', '074', '125', '176', '180', '215', '232', // Major cargo carriers
     '406', '427', '618', '695', '724', '856', '940'
   ];
-  const prefix = airlinePrefixes[Math.floor(Math.random() * airlinePrefixes.length)];
-  const serial = Math.floor(10000000 + Math.random() * 90000000);
+  const prefix = rng.pick(airlinePrefixes);
+  const serial = 10000000 + rng.int(90000000);
   return `${prefix}-${serial}`;
 };

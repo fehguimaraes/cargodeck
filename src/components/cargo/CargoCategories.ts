@@ -1,5 +1,8 @@
 // Cargo categories with descriptions, temp requirements, and generation data
 
+import { mathRng } from './Random';
+import type { Rng } from './Random';
+
 export const CARGO_CATEGORIES = {
   general_freight: {
     name: "General Freight",
@@ -221,21 +224,21 @@ export const CARGO_CATEGORIES = {
   }
 };
 
-export const getRandomDescription = (category, usedDescriptions = []) => {
+export const getRandomDescription = (category, usedDescriptions = [], rng: Rng = mathRng) => {
   const cat = CARGO_CATEGORIES[category];
   if (!cat) return "General cargo";
   
   const available = cat.descriptions.filter(d => !usedDescriptions.includes(d));
-  if (available.length === 0) return cat.descriptions[Math.floor(Math.random() * cat.descriptions.length)];
+  if (available.length === 0) return rng.pick(cat.descriptions);
   
-  return available[Math.floor(Math.random() * available.length)];
+  return rng.pick(available);
 };
 
-export const getRandomWeight = (category, maxWeight) => {
+export const getRandomWeight = (category, maxWeight, rng: Rng = mathRng) => {
   const cat = CARGO_CATEGORIES[category];
   if (!cat) return maxWeight * 0.7;
   
   const { min, max } = cat.weightRange;
-  const multiplier = min + (Math.random() * (max - min));
+  const multiplier = min + (rng.next() * (max - min));
   return Math.round(maxWeight * multiplier);
 };

@@ -3,6 +3,8 @@
 import { getAircraftConfig, ULD_TYPES, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES, getRandomDescription, getRandomWeight } from './CargoCategories';
 import { getRandomCompany, generateAWBNumber } from './CompanyData';
+import { createRng, newSeed } from './Random';
+import type { Rng } from './Random';
 
 export const generateCargoLoad = ({
   aircraftType,
@@ -11,9 +13,22 @@ export const generateCargoLoad = ({
   cargoMode = 'mixed',
   primaryCategory = 'general_freight',
   useRealWorldCompanies = false,
-  scenario = null
+  scenario = null,
+  seed = undefined
+}: {
+  aircraftType: string;
+  totalPayload: number;
+  payloadUnit: string;
+  cargoMode?: string;
+  primaryCategory?: string;
+  useRealWorldCompanies?: boolean;
+  scenario?: { documentNotes?: string } | null;
+  /** same seed + same inputs => same manifest; a new one is made when omitted */
+  seed?: string;
 }) => {
   const config = getAircraftConfig(aircraftType);
+  const manifestSeed = seed ?? newSeed();
+  const rng = createRng(manifestSeed, 'cargo');
   
   // Convert payload to KG for internal calculations
   const payloadKg = payloadUnit === 'LBS' ? convertWeight(totalPayload, 'LBS', 'KG') : totalPayload;
@@ -56,41 +71,39 @@ export const generateCargoLoad = ({
     );
     
     let sectionTotal = 0;
-    const positions = [...section.positions];
-    
     // Shuffle positions for variety
-    positions.sort(() => Math.random() - 0.5);
+    const positions = rng.shuffle(section.positions);
     
     for (const position of positions) {
       if (remainingPayload <= 0 || sectionTotal >= targetWeight) break;
       
       // Select ULD type for this position
-      const uldType = section.uldTypes[Math.floor(Math.random() * section.uldTypes.length)];
+      const uldType = rng.pick<string>(section.uldTypes);
       const uldSpec = ULD_TYPES[uldType];
       
       // Select cargo category
-      const category = availableCategories[Math.floor(Math.random() * availableCategories.length)];
+      const category = rng.pick<string>(availableCategories);
       const catData = CARGO_CATEGORIES[category];
       
       // Calculate weight for this ULD
       const maxUldCargo = uldSpec.maxGross - uldSpec.tare;
-      const targetUldWeight = getRandomWeight(category, maxUldCargo);
+      const targetUldWeight = getRandomWeight(category, maxUldCargo, rng);
       const actualWeight = Math.min(targetUldWeight, remainingPayload, section.maxWeight - sectionTotal);
       
       if (actualWeight < 100) continue; // Skip very small loads
       
       // Generate cargo description
-      const description = getRandomDescription(category, usedDescriptions);
+      const description = getRandomDescription(category, usedDescriptions, rng);
       usedDescriptions.push(description);
       
       // Generate shipper/consignee
-      const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies }) as { name: string; city: string; country: string; type: string };
-      const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies }) as { name: string; city: string; country: string; type: string };
+      const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng }) as { name: string; city: string; country: string; type: string };
+      const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng }) as { name: string; city: string; country: string; type: string };
       usedShippers.push(shipper.name);
       usedConsignees.push(consignee.name);
       
       // Generate ULD ID
-      const uldId = generateUldId(uldType, uldCounter++);
+      const uldId = generateUldId(uldType, uldCounter++, rng);
       
       // Build ULD object
       const uld = {
@@ -109,7 +122,7 @@ export const generateCargoLoad = ({
         category_code: catData.code,
         shipper: shipper,
         consignee: consignee,
-        awb_number: generateAWBNumber(),
+        awb_number: generateAWBNumber(rng),
         temp_controlled: catData.tempControlled,
         temp_requirement: catData.tempRange || null,
         temp_advisory: catData.tempAdvisory || null,
@@ -141,9 +154,10 @@ export const generateCargoLoad = ({
   // Identify special cargo
   const specialCargo = ulds.filter(u => u.temp_controlled || u.hazmat || u.notoc_required || u.lithium_battery);
   const notocRequired = ulds.some(u => u.notoc_required || u.hazmat);
-  const notocItems = generateNotocItems(ulds.filter(u => u.notoc_required || u.hazmat));
+  const notocItems = generateNotocItems(ulds.filter(u => u.notoc_required || u.hazmat), rng);
   
   return {
+    seed: manifestSeed,
     ulds,
     sectionWeights,
     totalWeight: Math.round(totalWeight),
@@ -164,9 +178,9 @@ export const generateCargoLoad = ({
   };
 };
 
-const generateUldId = (type, counter) => {
+const generateUldId = (type, counter, rng: Rng) => {
   const prefix = type === 'BULK' ? 'BLK' : type;
-  const airline = ['GTI', 'FDX', 'UPS', 'CLX', 'ABW', 'MAS'][Math.floor(Math.random() * 6)];
+  const airline = rng.pick(['GTI', 'FDX', 'UPS', 'CLX', 'ABW', 'MAS']);
   const serial = counter.toString().padStart(4, '0');
   return `${prefix}${serial}${airline}`;
 };
@@ -228,22 +242,23 @@ const generateDispatcherRemarks = (ulds, config, unit) => {
   return remarks;
 };
 
-const generateNotocItems = (hazmatUlds) => {
+const generateNotocItems = (hazmatUlds, rng: Rng) => {
   return hazmatUlds.map(uld => ({
     uld_id: uld.uld_id,
     position: uld.position,
     proper_shipping_name: uld.cargo_description,
-    un_number: `UN${Math.floor(Math.random() * 9000 + 1000)}`,
-    class: ['3', '8', '9'][Math.floor(Math.random() * 3)],
-    packing_group: ['I', 'II', 'III'][Math.floor(Math.random() * 3)],
-    quantity: `${Math.floor(Math.random() * 50 + 1)} packages`,
+    un_number: `UN${1000 + rng.int(9000)}`,
+    class: rng.pick(['3', '8', '9']),
+    packing_group: rng.pick(['I', 'II', 'III']),
+    quantity: `${1 + rng.int(50)} packages`,
     net_weight: `${Math.round(uld.weight * 0.3)} KG`
   }));
 };
 
-export const generateManifestNumber = () => {
-  const date = new Date();
+/** The serial comes from the seed, so the same manifest keeps the same number (the date is today's). */
+export const generateManifestNumber = (seed?: string, date = new Date()) => {
   const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
-  const serial = Math.floor(Math.random() * 9999).toString().padStart(4, '0');
+  const serialValue = seed ? createRng(seed, 'manifest').int(10000) : Math.floor(Math.random() * 10000);
+  const serial = serialValue.toString().padStart(4, '0');
   return `CGO-${dateStr}-${serial}`;
 };

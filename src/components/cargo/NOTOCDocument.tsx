@@ -20,6 +20,7 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
           <div className="text-right">
             <p className="text-xs">SIMULATION DOCUMENT ONLY</p>
             <p className="text-xs font-bold">{manifestNumber}</p>
+            {cargoData.seed && <p className="text-xs">SEED {cargoData.seed}</p>}
           </div>
         </div>
       </div>

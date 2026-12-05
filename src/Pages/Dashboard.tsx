@@ -31,6 +31,8 @@ import { evaluateLoad } from '@/components/cargo/MoveEngine';
 import { getPreset, getScenario, applyScenarioToRemarks } from '@/components/cargo/ScenarioGenerator';
 import { getAircraftConfig, convertWeight } from '@/components/cargo/AircraftData';
 import { aircraftPlan, targetPayload } from '@/components/cargo/PayloadPlanner';
+import { createRng, newSeed, parseSeed } from '@/components/cargo/Random';
+import SeedBadge from '@/components/cargo/SeedBadge';
 import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
 
 export default function Dashboard() {
@@ -50,6 +52,7 @@ export default function Dashboard() {
     primaryCategory: 'general_freight',
     payloadMode: 'auto' as PayloadMode,
     manualPayload: '',
+    seed: '',
     displayUnit: 'KG',
     useRealWorldCompanies: false
   });
@@ -71,7 +74,7 @@ export default function Dashboard() {
     setCargoData(null);
     setManifestNumber(null);
     // a manual weight belongs to the flight it was typed for
-    setConfig(prev => ({ ...prev, payloadMode: (prev.payloadMode === 'manual' ? 'auto' : prev.payloadMode) as PayloadMode, manualPayload: '' }));
+    setConfig(prev => ({ ...prev, payloadMode: (prev.payloadMode === 'manual' ? 'auto' : prev.payloadMode) as PayloadMode, manualPayload: '', seed: '' }));
     
     // Auto-detect unit from SimBrief
     if (data.payload_unit) {
@@ -94,7 +97,12 @@ export default function Dashboard() {
     const payloadPlan = flightData.payload_plan
       ?? aircraftPlan(getAircraftConfig(flightData.aircraft_type), flightData.payload_unit);
     const lockedWeight = convertWeight(lockedWeightKg, 'KG', payloadPlan.unit);
-    const payloadToLoad = targetPayload(payloadPlan, config.payloadMode, parseFloat(config.manualPayload));
+    // A pinned seed repeats the manifest; otherwise every generation gets a new one
+    const pinned = parseSeed(config.seed);
+    const seed = pinned.valid ? pinned.seed : newSeed();
+    const payloadToLoad = targetPayload(
+      payloadPlan, config.payloadMode, parseFloat(config.manualPayload), createRng(seed, 'payload').next
+    );
     
     // Small delay for UX
     setTimeout(() => {
@@ -112,7 +120,8 @@ export default function Dashboard() {
         cargoMode: effectiveCargoMode,
         primaryCategory: effectivePrimaryCategory,
         useRealWorldCompanies: config.useRealWorldCompanies,
-        scenario: scenario
+        scenario: scenario,
+        seed
       });
       
       // Merge locked ULDs back in
@@ -132,7 +141,7 @@ export default function Dashboard() {
       }
       
       setCargoData(cargo);
-      setManifestNumber(generateManifestNumber());
+      setManifestNumber(generateManifestNumber(cargo.seed));
       setIsGenerating(false);
     }, 500);
   }, [flightData, config, cargoData, selectedScenario]);
@@ -200,6 +209,11 @@ export default function Dashboard() {
             
             {cargoData && (
               <div className="flex items-center gap-3">
+                <SeedBadge
+                  seed={cargoData.seed}
+                  pinned={config.seed === cargoData.seed}
+                  onTogglePin={() => setConfig(prev => ({ ...prev, seed: prev.seed === cargoData.seed ? '' : cargoData.seed }))}
+                />
                 {/* Edit Mode Toggle */}
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 rounded-lg border border-slate-700">
                   <Pencil className={`w-4 h-4 ${editMode ? 'text-blue-400' : 'text-slate-500'}`} />

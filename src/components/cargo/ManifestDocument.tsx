@@ -19,6 +19,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
           </div>
           <div className="text-right">
             <p className="font-bold">{manifestNumber}</p>
+            {cargoData.seed && <p className="text-xs">SEED {cargoData.seed}</p>}
             <p className="text-xs">{currentDate} UTC</p>
           </div>
         </div>
