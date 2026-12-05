@@ -67,12 +67,14 @@ const RULES = {
   coldChainProximity: {
     id: 'coldChainProximity',
     name: 'Cold Chain Proximity',
-    description: 'Temperature-controlled cargo near heat-generating items',
-    level: VALIDATION_LEVELS.CAUTION,
+    description: 'Temperature-controlled cargo placed next to electronics or machinery. Informational only: packed in a ULD these do not really give off heat, but some operators like to keep them apart. Live animals are not treated as cold chain.',
+    level: VALIDATION_LEVELS.INFO,
     configurable: true,
     defaultEnabled: true,
     check: (ulds) => {
-      const tempUlds = ulds.filter(u => u.temp_controlled || u.flags?.includes('TEMP'));
+      const tempUlds = ulds.filter(u =>
+        u.category !== 'live_animals' && (u.temp_controlled || u.flags?.includes('TEMP'))
+      );
       const heatSources = ulds.filter(u => 
         u.category === 'electronics' || u.category === 'industrial_machinery'
       );
@@ -92,7 +94,7 @@ const RULES = {
       if (warnings.length > 0) {
         return {
           failed: true,
-          message: `Cold cargo adjacent to heat source: ${warnings.map(w => `${w.temp}/${w.heat}`).join(', ')}`,
+          message: `Cold cargo next to electronics/machinery: ${warnings.map(w => `${w.temp}/${w.heat}`).join(', ')} - check for heat-generating equipment`,
           affectedUlds: warnings.flatMap(w => [w.temp, w.heat])
         };
       }
@@ -214,6 +216,14 @@ export const validateCargoLoad = (ulds, context = {}, enabledRules = null) => {
   results.isValid = results.warnings.length === 0;
   return results;
 };
+
+/** Every configurable rule mapped to its default on/off state. */
+export const getDefaultEnabledRules = (): Record<string, boolean> =>
+  Object.fromEntries(
+    Object.entries(RULES)
+      .filter(([, rule]) => rule.configurable)
+      .map(([id, rule]) => [id, rule.defaultEnabled])
+  );
 
 export const getValidationRules = () => {
   return Object.entries(RULES)

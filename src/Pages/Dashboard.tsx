@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,6 +22,8 @@ import EditableULDList from '@/components/cargo/EditableULDList';
 import DispatcherRemarks from '@/components/cargo/DispatcherRemarks';
 import DocumentExport from '@/components/cargo/DocumentExport';
 import ValidationDisplay from '@/components/cargo/ValidationDisplay';
+import ValidationRulesPanel from '@/components/cargo/ValidationRulesPanel';
+import { loadEnabledRules, saveEnabledRules } from '@/components/cargo/RuleSettings';
 import ScenarioSelector from '@/components/cargo/ScenarioSelector';
 import { generateCargoLoad, generateManifestNumber } from '@/components/cargo/CargoGenerator';
 import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from '@/components/cargo/ValidationEngine';
@@ -38,6 +40,9 @@ export default function Dashboard() {
   const [selectedScenario, setSelectedScenario] = useState(null);
   const [selectedPreset, setSelectedPreset] = useState(null);
   
+  const [enabledRules, setEnabledRules] = useState(loadEnabledRules);
+  useEffect(() => saveEnabledRules(enabledRules), [enabledRules]);
+
   const [config, setConfig] = useState({
     cargoMode: 'mixed',
     primaryCategory: 'general_freight',
@@ -53,8 +58,8 @@ export default function Dashboard() {
       cgPosition: cargoData.cgPosition,
       cgRange: cargoData.cgRange,
       sectionWeights: cargoData.sectionWeights
-    });
-  }, [cargoData, flightData]);
+    }, enabledRules);
+  }, [cargoData, flightData, enabledRules]);
 
   const handleSimBriefImport = useCallback((data) => {
     setFlightData(data);
@@ -131,7 +136,7 @@ export default function Dashboard() {
     const newUlds = cargoData.ulds.map(u => updates.get(u.uld_id) ?? u);
     
     const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
-    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig);
+    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
     
     setCargoData({
       ...cargoData,
@@ -141,7 +146,7 @@ export default function Dashboard() {
       sectionWeights,
       payloadUtilization
     });
-  }, [cargoData, flightData]);
+  }, [cargoData, flightData, enabledRules]);
 
   // Handle preset selection
   const handlePresetChange = useCallback((presetId) => {
@@ -398,6 +403,7 @@ export default function Dashboard() {
                   onUldUpdate={handleUldUpdate}
                   aircraftType={flightData.aircraft_type}
                   editMode={editMode}
+                  enabledRules={enabledRules}
                 />
               </TabsContent>
               
@@ -454,6 +460,9 @@ export default function Dashboard() {
                         Import New Flight
                       </Button>
                     </div>
+                  </div>
+                  <div className="md:col-span-2">
+                    <ValidationRulesPanel enabledRules={enabledRules} onChange={setEnabledRules} />
                   </div>
                 </div>
               </TabsContent>

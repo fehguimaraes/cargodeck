@@ -120,7 +120,7 @@ export const pickDefaultPosition = (moving, sectionKey, ulds, config) => {
 };
 
 /** Recompute everything derived from the ULD list: CG, section weights, validation. */
-export const evaluateLoad = (ulds, config) => {
+export const evaluateLoad = (ulds, config, enabledRules = null) => {
   const totalWeight = ulds.reduce((sum, u) => sum + u.weight, 0);
   const cgPosition = Math.round(recalculateCG(ulds, config) * 10) / 10;
   const sectionWeights = recalculateSectionWeights(ulds, config);
@@ -128,7 +128,7 @@ export const evaluateLoad = (ulds, config) => {
     cgPosition,
     cgRange: config.cgRange,
     sectionWeights
-  });
+  }, enabledRules);
 
   return {
     totalWeight,
@@ -162,7 +162,12 @@ export const diffValidation = (before, after) => {
  * Returns { ok: false, error } when the move is impossible, otherwise the updated ULDs,
  * the resulting load and a before/after diff of the validation rules.
  */
-export const planMove = (ulds: Uld[], edited: Uld, aircraftType: string): MovePlan => {
+export const planMove = (
+  ulds: Uld[],
+  edited: Uld,
+  aircraftType: string,
+  enabledRules: Record<string, boolean> | null = null
+): MovePlan => {
   const config = getAircraftConfig(aircraftType);
   const original = ulds.find(u => u.uld_id === edited.uld_id);
   if (!config || !original) return { ok: false, error: 'ULD not found' };
@@ -197,8 +202,8 @@ export const planMove = (ulds: Uld[], edited: Uld, aircraftType: string): MovePl
     return u;
   });
 
-  const before = evaluateLoad(ulds, config);
-  const after = evaluateLoad(nextUlds, config);
+  const before = evaluateLoad(ulds, config, enabledRules);
+  const after = evaluateLoad(nextUlds, config, enabledRules);
 
   return {
     ok: true,

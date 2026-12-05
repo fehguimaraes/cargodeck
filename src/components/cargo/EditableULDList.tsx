@@ -33,7 +33,8 @@ export default function EditableULDList({
   groupBySection = true,
   onUldUpdate,
   aircraftType,
-  editMode = false
+  editMode = false,
+  enabledRules = null
 }) {
   const [expandedUlds, setExpandedUlds] = useState(new Set());
   const [editingUld, setEditingUld] = useState(null);
@@ -122,6 +123,7 @@ export default function EditableULDList({
           onSave={handleSaveUld}
           aircraftType={aircraftType}
           ulds={ulds}
+          enabledRules={enabledRules}
         />
       )}
     </>

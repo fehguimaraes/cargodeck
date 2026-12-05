@@ -59,7 +59,8 @@ export default function ULDEditor({
   onClose, 
   onSave,
   aircraftType,
-  ulds = []
+  ulds = [],
+  enabledRules = null
 }) {
   const [editedUld, setEditedUld] = useState({ ...uld, flags: uld.flags || [] });
   const config = getAircraftConfig(aircraftType);
@@ -83,8 +84,8 @@ export default function ULDEditor({
 
   // What would happen if we saved right now (swap, new warnings, CG...)
   const plan = useMemo(
-    () => planMove(ulds, withAutoFlags(editedUld), aircraftType),
-    [ulds, editedUld, aircraftType]
+    () => planMove(ulds, withAutoFlags(editedUld), aircraftType, enabledRules),
+    [ulds, editedUld, aircraftType, enabledRules]
   );
 
   // The ULD as it is being edited, for slot availability (weight may have changed)
