@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Plane, Download, AlertCircle, Loader2 } from 'lucide-react';
+import { parseSimBriefData } from './SimBriefParser';
 
 export default function SimBriefImport({ onImport }) {
   const [pilotId, setPilotId] = useState('');
@@ -40,55 +41,6 @@ export default function SimBriefImport({ onImport }) {
     }
   };
 
-  const parseSimBriefData = (data) => {
-    const general = data.general || {};
-    const origin = data.origin || {};
-    const destination = data.destination || {};
-    const aircraft = data.aircraft || {};
-    const weights = data.weights || {};
-    const times = data.times || {};
-    const navlog = data.navlog || {};
-
-    // Detect unit from SimBrief
-    const unitsRaw = data.params?.units || 'kgs';
-    const payloadUnit = unitsRaw.toLowerCase().includes('lb') ? 'LBS' : 'KG';
-
-    // Get payload - SimBrief uses 'payload' in weights
-    let totalPayload = parseFloat(weights.payload) || 0;
-    
-    // If payload is 0, estimate from cargo
-    if (totalPayload === 0) {
-      totalPayload = parseFloat(weights.cargo) || 15000;
-    }
-
-    // Build route string
-    let routeString = '';
-    if (navlog.fix && Array.isArray(navlog.fix)) {
-      routeString = navlog.fix.map(f => f.ident).join(' ');
-    } else {
-      routeString = general.route || '';
-    }
-
-    return {
-      simbrief_ofp_id: general.ofp_id || '',
-      flight_number: general.flight_number || `${general.icao_airline || 'GTI'}${Math.floor(Math.random() * 9000 + 1000)}`,
-      origin: origin.icao_code || '',
-      origin_name: origin.name || '',
-      destination: destination.icao_code || '',
-      destination_name: destination.name || '',
-      aircraft_type: aircraft.icaocode || 'B77F',
-      aircraft_name: aircraft.name || 'Boeing 777F',
-      total_payload: totalPayload,
-      payload_unit: payloadUnit,
-      route: routeString,
-      flight_time: times.est_time_enroute || '',
-      departure_time: times.sched_out || '',
-      cruise_altitude: general.initial_altitude || '',
-      cost_index: general.costindex || '',
-      raw_data: data
-    };
-  };
-
   return (
     <Card className="bg-slate-900 border-slate-700">
       <CardHeader>
@@ -114,6 +66,10 @@ export default function SimBriefImport({ onImport }) {
             />
             <p className="text-xs text-slate-500">
               Find your Pilot ID in SimBrief Account Settings
+            </p>
+            <p className="text-xs text-slate-500">
+              Tip: plan the flight with the heaviest payload you want to carry. Fuel is calculated for it,
+              and CargoDeck never loads more than the plan covers.
             </p>
           </div>
           <Button 

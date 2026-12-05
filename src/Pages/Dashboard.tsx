@@ -29,7 +29,9 @@ import { generateCargoLoad, generateManifestNumber } from '@/components/cargo/Ca
 import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from '@/components/cargo/ValidationEngine';
 import { evaluateLoad } from '@/components/cargo/MoveEngine';
 import { getPreset, getScenario, applyScenarioToRemarks } from '@/components/cargo/ScenarioGenerator';
-import { getAircraftConfig } from '@/components/cargo/AircraftData';
+import { getAircraftConfig, convertWeight } from '@/components/cargo/AircraftData';
+import { aircraftPlan, targetPayload } from '@/components/cargo/PayloadPlanner';
+import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
 
 export default function Dashboard() {
   const [flightData, setFlightData] = useState(null);
@@ -46,6 +48,8 @@ export default function Dashboard() {
   const [config, setConfig] = useState({
     cargoMode: 'mixed',
     primaryCategory: 'general_freight',
+    payloadMode: 'auto' as PayloadMode,
+    manualPayload: '',
     displayUnit: 'KG',
     useRealWorldCompanies: false
   });
@@ -66,6 +70,8 @@ export default function Dashboard() {
     setFlightData(data);
     setCargoData(null);
     setManifestNumber(null);
+    // a manual weight belongs to the flight it was typed for
+    setConfig(prev => ({ ...prev, payloadMode: (prev.payloadMode === 'manual' ? 'auto' : prev.payloadMode) as PayloadMode, manualPayload: '' }));
     
     // Auto-detect unit from SimBrief
     if (data.payload_unit) {
@@ -82,7 +88,13 @@ export default function Dashboard() {
     const lockedUlds = preserveLocked && cargoData 
       ? cargoData.ulds.filter(u => u.locked)
       : [];
-    const lockedWeight = lockedUlds.reduce((sum, u) => sum + u.weight, 0);
+    const lockedWeightKg = lockedUlds.reduce((sum, u) => sum + u.weight, 0);
+
+    // How much to load: the ceiling from the OFP / aircraft, scaled by the payload mode
+    const payloadPlan = flightData.payload_plan
+      ?? aircraftPlan(getAircraftConfig(flightData.aircraft_type), flightData.payload_unit);
+    const lockedWeight = convertWeight(lockedWeightKg, 'KG', payloadPlan.unit);
+    const payloadToLoad = targetPayload(payloadPlan, config.payloadMode, parseFloat(config.manualPayload));
     
     // Small delay for UX
     setTimeout(() => {
@@ -95,8 +107,8 @@ export default function Dashboard() {
 
       const cargo = generateCargoLoad({
         aircraftType: flightData.aircraft_type,
-        totalPayload: flightData.total_payload - lockedWeight,
-        payloadUnit: flightData.payload_unit,
+        totalPayload: Math.max(0, payloadToLoad - lockedWeight),
+        payloadUnit: payloadPlan.unit,
         cargoMode: effectiveCargoMode,
         primaryCategory: effectivePrimaryCategory,
         useRealWorldCompanies: config.useRealWorldCompanies,
@@ -310,7 +322,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1 space-y-6">
               <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
-              <CargoConfigPanel config={config} onChange={setConfig} />
+              <CargoConfigPanel config={config} onChange={setConfig} payloadPlan={flightData?.payload_plan} />
               
               <Button 
                 onClick={() => generateCargo(false)} 
@@ -427,7 +439,7 @@ export default function Dashboard() {
               
               <TabsContent value="config" className="mt-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <CargoConfigPanel config={config} onChange={setConfig} />
+                  <CargoConfigPanel config={config} onChange={setConfig} payloadPlan={flightData?.payload_plan} />
                   <div className="bg-slate-900 border border-slate-700 rounded-lg p-6">
                     <h3 className="text-white font-medium mb-4">Quick Actions</h3>
                     <div className="space-y-3">

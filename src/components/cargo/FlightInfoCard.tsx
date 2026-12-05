@@ -3,13 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Plane, MapPin, Clock, Weight, Route } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
+import { FACTOR_LABELS } from './PayloadPlanner';
 
 export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
   if (!flightData) return null;
 
-  const payloadDisplay = displayUnit === flightData.payload_unit
-    ? flightData.total_payload
-    : convertWeight(flightData.total_payload, flightData.payload_unit, displayUnit);
+  const plan = flightData.payload_plan;
+  const ceiling = plan ? plan.ceiling : flightData.total_payload;
+  const planUnit = plan ? plan.unit : flightData.payload_unit;
+  const payloadDisplay = displayUnit === planUnit ? ceiling : convertWeight(ceiling, planUnit, displayUnit);
 
   return (
     <Card className="bg-slate-900 border-slate-700">
@@ -46,11 +48,14 @@ export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
           <div className="bg-slate-800/50 rounded-lg p-3">
             <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
               <Weight className="w-3 h-3" />
-              PAYLOAD
+              MAX PAYLOAD
             </div>
             <p className="text-lg font-bold text-white font-mono">
               {formatWeight(payloadDisplay, displayUnit)}
             </p>
+            {plan && (
+              <p className="text-xs text-slate-500 mt-1">limited by {FACTOR_LABELS[plan.limiting]}</p>
+            )}
           </div>
           
           <div className="bg-slate-800/50 rounded-lg p-3">
@@ -100,6 +105,16 @@ export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
             </p>
           </div>
         )}
+
+        {/* Notes about the payload ceiling (plan vs weight limits) */}
+        {plan?.messages?.map((message, i) => (
+          <p
+            key={i}
+            className={`text-xs rounded-lg p-3 ${message.level === 'warning' ? 'bg-amber-500/10 text-amber-300' : 'bg-slate-800/50 text-slate-400'}`}
+          >
+            {message.text}
+          </p>
+        ))}
       </CardContent>
     </Card>
   );
