@@ -25,6 +25,8 @@ export interface WeightLimits {
   max_ldw?: number;
   plan_takeoff?: number;
   plan_landing?: number;
+  /** people on board counted in the OFP payload (supernumeraries on a freighter): not cargo */
+  occupants?: number;
   /** the aircraft's maximum payload from AircraftData, already in the same unit */
   aircraft_max?: number;
 }
@@ -57,7 +59,10 @@ export const FACTOR_LABELS: Record<CeilingFactor, string> = {
   aircraft: 'aircraft data limit'
 };
 
-const ORDER: CeilingFactor[] = ['plan', 'zfw', 'tow', 'ldw', 'aircraft'];
+// When two limits coincide, the real limit is the more informative one to report: a plan made at
+// "full load" equals the ZFW limit, and a landing-limited MTOW equals the LDW limit.
+const ORDER: CeilingFactor[] = ['zfw', 'ldw', 'tow', 'plan', 'aircraft'];
+const TIE = 0.999;
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 
@@ -66,25 +71,27 @@ const fmt = (n: number, unit: WeightUnit) => `${Math.round(n).toLocaleString('en
 /** Work out the ceiling from an OFP's weights. Returns null when the OFP gives nothing to go on. */
 export const deriveCeiling = (limits: WeightLimits, unit: WeightUnit): PayloadPlan | null => {
   const { planned_payload, oew, max_zfw, max_tow, max_ldw, plan_takeoff, plan_landing, aircraft_max } = limits;
+  // the OFP payload and every limit derived from it include the people on board; cargo does not
+  const occupants = positive(limits.occupants) ? limits.occupants : 0;
 
   const candidates: Partial<Record<CeilingFactor, number>> = {};
-  if (positive(planned_payload)) candidates.plan = planned_payload;
-  if (positive(max_zfw) && positive(oew)) candidates.zfw = max_zfw - oew;
-  if (positive(max_tow) && positive(oew) && positive(plan_takeoff)) candidates.tow = max_tow - plan_takeoff - oew;
-  if (positive(max_ldw) && positive(oew) && positive(plan_landing)) candidates.ldw = max_ldw - plan_landing - oew;
+  if (positive(planned_payload)) candidates.plan = Math.max(0, planned_payload - occupants);
+  if (positive(max_zfw) && positive(oew)) candidates.zfw = max_zfw - oew - occupants;
+  if (positive(max_tow) && positive(oew) && positive(plan_takeoff)) candidates.tow = max_tow - plan_takeoff - oew - occupants;
+  if (positive(max_ldw) && positive(oew) && positive(plan_landing)) candidates.ldw = max_ldw - plan_landing - oew - occupants;
   if (positive(aircraft_max)) candidates.aircraft = aircraft_max;
 
   const present = ORDER.filter(k => candidates[k] !== undefined);
   // the aircraft limit alone says nothing about this flight: let the caller use aircraftPlan()
   if (present.every(k => k === 'aircraft')) return null;
 
-  const limiting = present.reduce((best, k) => (candidates[k] < candidates[best] ? k : best));
+  const limiting = present.reduce((best, k) => (candidates[k] < candidates[best] * TIE ? k : best));
   const ceiling = Math.max(0, Math.floor(candidates[limiting]));
 
   const messages: PayloadMessage[] = [];
   const structural = (['zfw', 'tow', 'ldw'] as CeilingFactor[]).filter(k => candidates[k] !== undefined);
   const tightest = structural.length
-    ? structural.reduce((best, k) => (candidates[k] < candidates[best] ? k : best))
+    ? structural.reduce((best, k) => (candidates[k] < candidates[best] * TIE ? k : best))
     : null;
 
   if (candidates.plan === undefined) {

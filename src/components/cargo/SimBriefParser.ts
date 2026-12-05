@@ -1,12 +1,30 @@
 // Turns a SimBrief OFP (the JSON from xml.fetcher.php) into the flight data CargoDeck works with.
 
-import { getAircraftConfig, convertWeight } from './AircraftData';
+import { AIRCRAFT_CONFIGS, convertWeight } from './AircraftData';
 import { aircraftPlan, deriveCeiling } from './PayloadPlanner';
 import type { WeightUnit } from './PayloadPlanner';
 
 const num = (value: unknown) => {
   const n = parseFloat(value as string);
   return Number.isFinite(n) ? n : 0;
+};
+
+// SimBrief's ICAO code for an aircraft is not always the key CargoDeck uses (the 777F is B77L there).
+const ICAO_ALIASES: Record<string, string> = { B77L: 'B77F' };
+const FALLBACK_AIRCRAFT = 'B77F';
+
+/**
+ * Which CargoDeck aircraft an OFP's airframe is. Tries SimBrief's ICAO code, then its alias table,
+ * then the profile's base type. An aircraft CargoDeck does not know is reported as unsupported and
+ * loaded with the fallback layout, instead of being silently treated as a 777F.
+ */
+export const resolveAircraft = (aircraft) => {
+  const requested = aircraft?.icaocode || aircraft?.base_type || '';
+  const candidates = [aircraft?.icaocode, ICAO_ALIASES[aircraft?.icaocode], aircraft?.base_type, ICAO_ALIASES[aircraft?.base_type]];
+  const key = candidates.find(code => code && AIRCRAFT_CONFIGS[code]);
+  return key
+    ? { type: key, supported: true, requested }
+    : { type: FALLBACK_AIRCRAFT, supported: false, requested };
 };
 
 export const parseSimBriefData = (data) => {
@@ -26,8 +44,9 @@ export const parseSimBriefData = (data) => {
   // The payload the OFP was planned with (freight-only plans may only fill "cargo")
   const plannedPayload = num(weights.payload) || num(weights.cargo);
 
-  const aircraftType = aircraft.icaocode || 'B77F';
-  const aircraftConfig = getAircraftConfig(aircraftType);
+  const resolved = resolveAircraft(aircraft);
+  const aircraftType = resolved.type;
+  const aircraftConfig = AIRCRAFT_CONFIGS[aircraftType];
   const aircraftMax = aircraftConfig?.maxPayload
     ? (payloadUnit === 'KG' ? aircraftConfig.maxPayload : convertWeight(aircraftConfig.maxPayload, 'KG', 'LBS'))
     : undefined;
@@ -40,8 +59,16 @@ export const parseSimBriefData = (data) => {
     max_ldw: num(weights.max_ldw),
     plan_takeoff: num(fuel.plan_takeoff),
     plan_landing: num(fuel.plan_landing),
+    occupants: num(weights.pax_count_actual || weights.pax_count) * num(weights.pax_weight),
     aircraft_max: aircraftMax
   }, payloadUnit) || aircraftPlan(aircraftConfig, payloadUnit);
+
+  if (!resolved.supported) {
+    payloadPlan.messages.push({
+      level: 'warning',
+      text: `CargoDeck does not support the aircraft in this OFP (${resolved.requested || 'unknown'}) yet, so it is loaded with the ${aircraftConfig.name} layout.`
+    });
+  }
 
   // Build route string
   let routeString = '';

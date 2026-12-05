@@ -89,6 +89,35 @@ describe('deriveCeiling', () => {
   });
 });
 
+describe('deriveCeiling: real-world details', () => {
+  it('reports the real limit when the plan was made at that limit', () => {
+    // planned payload equals max ZFW - OEW, as with a "full load" plan
+    const plan = deriveCeiling({ oew: 150000, planned_payload: 100000, max_zfw: 250000 }, 'KG');
+    expect(plan.limiting).toBe('zfw');
+  });
+
+  it('reports landing weight when the landing-limited MTOW and the LDW limit coincide', () => {
+    const plan = deriveCeiling({
+      oew: 150000, max_ldw: 260000, plan_landing: 10000, max_tow: 300000, plan_takeoff: 40000
+    }, 'KG');
+    expect(plan.candidates.ldw).toBe(100000);
+    expect(plan.candidates.tow).toBe(110000);
+    expect(plan.limiting).toBe('ldw');
+    const tied = deriveCeiling({
+      oew: 150000, max_ldw: 260000, plan_landing: 10000, max_tow: 280000, plan_takeoff: 30000
+    }, 'KG');
+    expect(tied.candidates.tow).toBe(tied.candidates.ldw);
+    expect(tied.limiting).toBe('ldw');
+  });
+
+  it('takes the people on board out of the cargo ceiling but not out of the aircraft limit', () => {
+    const plan = deriveCeiling({
+      oew: 150000, planned_payload: 100500, max_zfw: 260000, occupants: 500, aircraft_max: 95000
+    }, 'KG');
+    expect(plan.candidates).toMatchObject({ plan: 100000, zfw: 109500, aircraft: 95000 });
+  });
+});
+
 describe('aircraftPlan', () => {
   it('uses the aircraft maximum payload', () => {
     const plan = aircraftPlan(AIRCRAFT_CONFIGS['B77F'], 'KG');
