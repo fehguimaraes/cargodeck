@@ -1,5 +1,7 @@
 // Cargo validation and constraint engine
 
+import { areUldsAdjacent } from './Adjacency';
+
 export const VALIDATION_LEVELS = {
   INFO: 'info',
   CAUTION: 'caution',
@@ -71,7 +73,10 @@ const RULES = {
     level: VALIDATION_LEVELS.INFO,
     configurable: true,
     defaultEnabled: true,
-    check: (ulds) => {
+    check: (ulds, context) => {
+      // adjacency depends on the aircraft's layout; without it we cannot say anything
+      if (!context?.aircraftConfig) return { failed: false };
+
       const tempUlds = ulds.filter(u =>
         u.category !== 'live_animals' && (u.temp_controlled || u.flags?.includes('TEMP'))
       );
@@ -85,7 +90,7 @@ const RULES = {
       const warnings = [];
       for (const temp of tempUlds) {
         for (const heat of heatSources) {
-          if (temp.section === heat.section && arePositionsAdjacent(temp.position, heat.position)) {
+          if (areUldsAdjacent(context.aircraftConfig, temp, heat)) {
             warnings.push({ temp: temp.uld_id, heat: heat.uld_id });
           }
         }
@@ -169,13 +174,6 @@ const RULES = {
     }
   }
 };
-
-function arePositionsAdjacent(pos1, pos2) {
-  // Simple adjacency check based on position naming
-  const num1 = parseInt(pos1.replace(/\D/g, ''));
-  const num2 = parseInt(pos2.replace(/\D/g, ''));
-  return Math.abs(num1 - num2) <= 1;
-}
 
 export const validateCargoLoad = (ulds, context = {}, enabledRules = null) => {
   const results = {

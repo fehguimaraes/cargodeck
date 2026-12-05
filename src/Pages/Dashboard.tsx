@@ -57,7 +57,8 @@ export default function Dashboard() {
     return validateCargoLoad(cargoData.ulds, {
       cgPosition: cargoData.cgPosition,
       cgRange: cargoData.cgRange,
-      sectionWeights: cargoData.sectionWeights
+      sectionWeights: cargoData.sectionWeights,
+      aircraftConfig
     }, enabledRules);
   }, [cargoData, flightData, enabledRules]);
 

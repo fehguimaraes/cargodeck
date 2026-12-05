@@ -127,7 +127,8 @@ export const evaluateLoad = (ulds, config, enabledRules = null) => {
   const validation = validateCargoLoad(ulds, {
     cgPosition,
     cgRange: config.cgRange,
-    sectionWeights
+    sectionWeights,
+    aircraftConfig: config
   }, enabledRules);
 
   return {
