@@ -55,9 +55,10 @@ export default function EditableULDList({
     setEditingUld(uld);
   };
 
-  const handleSaveUld = (updatedUld) => {
+  // `updated` is an array: the edited ULD plus the one it swapped places with, if any
+  const handleSaveUld = (updated) => {
     if (onUldUpdate) {
-      onUldUpdate(updatedUld);
+      onUldUpdate(updated);
     }
   };
 
@@ -119,7 +120,9 @@ export default function EditableULDList({
           isOpen={!!editingUld}
           onClose={() => setEditingUld(null)}
           onSave={handleSaveUld}
-          aircraftType={aircraftType}          allPositions={ulds.map(u => u.position)}        />
+          aircraftType={aircraftType}
+          ulds={ulds}
+        />
       )}
     </>
   );

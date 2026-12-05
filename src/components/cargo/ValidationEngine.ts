@@ -196,7 +196,8 @@ export const validateCargoLoad = (ulds, context = {}, enabledRules = null) => {
         ruleName: rule.name,
         level: rule.level,
         message: result.message,
-        affectedUlds: result.affectedUlds || [],
+        // a ULD can be reported by several pairs of the same rule; list it once
+        affectedUlds: [...new Set<string>(result.affectedUlds || [])],
         explanation: rule.description
       };
       

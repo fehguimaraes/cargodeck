@@ -25,6 +25,7 @@ import ValidationDisplay from '@/components/cargo/ValidationDisplay';
 import ScenarioSelector from '@/components/cargo/ScenarioSelector';
 import { generateCargoLoad, generateManifestNumber } from '@/components/cargo/CargoGenerator';
 import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from '@/components/cargo/ValidationEngine';
+import { evaluateLoad } from '@/components/cargo/MoveEngine';
 import { getPreset, getScenario, applyScenarioToRemarks } from '@/components/cargo/ScenarioGenerator';
 import { getAircraftConfig } from '@/components/cargo/AircraftData';
 
@@ -122,26 +123,23 @@ export default function Dashboard() {
     generateCargo(true); // Preserve locked ULDs
   }, [generateCargo]);
 
-  // Handle ULD updates in edit mode
-  const handleUldUpdate = useCallback((updatedUld) => {
+  // Handle ULD updates in edit mode (a single ULD, or several when a move swaps two of them)
+  const handleUldUpdate = useCallback((updated) => {
     if (!cargoData) return;
     
-    const newUlds = cargoData.ulds.map(u => 
-      u.uld_id === updatedUld.uld_id ? updatedUld : u
-    );
+    const updates = new Map((Array.isArray(updated) ? updated : [updated]).map(u => [u.uld_id, u]));
+    const newUlds = cargoData.ulds.map(u => updates.get(u.uld_id) ?? u);
     
     const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
-    const newTotalWeight = newUlds.reduce((sum, u) => sum + u.weight, 0);
-    const newCgPosition = recalculateCG(newUlds, aircraftConfig);
-    const newSectionWeights = recalculateSectionWeights(newUlds, aircraftConfig);
+    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig);
     
     setCargoData({
       ...cargoData,
       ulds: newUlds,
-      totalWeight: newTotalWeight,
-      cgPosition: Math.round(newCgPosition * 10) / 10,
-      sectionWeights: newSectionWeights,
-      payloadUtilization: Math.round((newTotalWeight / aircraftConfig.maxPayload) * 100)
+      totalWeight,
+      cgPosition,
+      sectionWeights,
+      payloadUtilization
     });
   }, [cargoData, flightData]);
 

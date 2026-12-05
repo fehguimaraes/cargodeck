@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,10 +27,11 @@ import {
 } from "@/components/ui/tooltip";
 import { 
   Lock, Unlock, AlertTriangle, Thermometer, Weight, 
-  Bird, Gem, Info, HelpCircle 
+  Bird, Gem, Info, HelpCircle, ArrowLeftRight, CheckCircle2, XCircle
 } from 'lucide-react';
 import { SPECIAL_FLAGS } from './ValidationEngine';
 import { getAircraftConfig } from './AircraftData';
+import { getSlotOptions, getSectionOptions, pickDefaultPosition, planMove } from './MoveEngine';
 
 const FLAG_ICONS = {
   DG: AlertTriangle,
@@ -58,7 +59,7 @@ export default function ULDEditor({
   onClose, 
   onSave,
   aircraftType,
-  allPositions 
+  ulds = []
 }) {
   const [editedUld, setEditedUld] = useState({ ...uld, flags: uld.flags || [] });
   const config = getAircraftConfig(aircraftType);
@@ -72,46 +73,44 @@ export default function ULDEditor({
     }
   };
 
+  // HEAVY follows the weight automatically
+  const withAutoFlags = (u) => {
+    const flags = u.flags || [];
+    if (u.weight > 5000 && !flags.includes('HEAVY')) return { ...u, flags: [...flags, 'HEAVY'] };
+    if (u.weight <= 5000 && flags.includes('HEAVY')) return { ...u, flags: flags.filter(f => f !== 'HEAVY') };
+    return u;
+  };
+
+  // What would happen if we saved right now (swap, new warnings, CG...)
+  const plan = useMemo(
+    () => planMove(ulds, withAutoFlags(editedUld), aircraftType),
+    [ulds, editedUld, aircraftType]
+  );
+
+  // The ULD as it is being edited, for slot availability (weight may have changed)
+  const moving = { ...uld, weight: editedUld.weight };
+  const sectionOptions = getSectionOptions(moving, config);
+  const slotOptions = getSlotOptions(moving, editedUld.section, ulds, config);
+
   const handleSave = () => {
-    // Auto-set flags based on weight
-    let updatedUld = { ...editedUld };
-    if (updatedUld.weight > 5000 && !updatedUld.flags.includes('HEAVY')) {
-      updatedUld.flags = [...updatedUld.flags, 'HEAVY'];
-    } else if (updatedUld.weight <= 5000 && updatedUld.flags.includes('HEAVY')) {
-      updatedUld.flags = updatedUld.flags.filter(f => f !== 'HEAVY');
-    }
-    onSave(updatedUld);
+    if (!plan.ok) return;
+    onSave(plan.updates);
     onClose();
-  };
-
-  // Get valid positions for this ULD based on its section
-  const getValidPositions = () => {
-    const section = config?.sections?.[editedUld.section];
-    return section?.positions || [];
-  };
-
-  // Get all sections for moving ULD
-  const getSections = () => {
-    return Object.entries(config?.sections || {}).map(([key, section]) => {
-      const sectionData = section as { name: string; positions: string[] };
-      return {
-        key,
-        name: sectionData.name,
-        positions: sectionData.positions
-      };
-    });
   };
 
   const handleSectionChange = (newSection) => {
     const section = config?.sections?.[newSection];
-    const firstPosition = section?.positions?.[0] || editedUld.position;
     setEditedUld({ 
       ...editedUld, 
       section: newSection, 
       section_name: section?.name || newSection,
-      position: firstPosition 
+      position: pickDefaultPosition(moving, newSection, ulds, config) || editedUld.position
     });
   };
+
+  const slotChanged = editedUld.section !== uld.section || editedUld.position !== uld.position;
+  const planDiff = plan.ok ? plan.diff : null;
+  const cgChanged = plan.ok && plan.before.cgPosition !== plan.after.cgPosition;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -176,9 +175,17 @@ export default function ULDEditor({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700">
-                  {getSections().map(section => (
-                    <SelectItem key={section.key} value={section.key} className="text-white">
-                      {section.name}
+                  {sectionOptions.map(section => (
+                    <SelectItem
+                      key={section.key}
+                      value={section.key}
+                      disabled={!section.available && section.key !== uld.section}
+                      className="text-white"
+                    >
+                      <span>{section.name}</span>
+                      {!section.available && (
+                        <span className="block text-xs text-slate-500">{section.reason}</span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -194,15 +201,78 @@ export default function ULDEditor({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-slate-800 border-slate-700">
-                  {getValidPositions().map(pos => (
-                    <SelectItem key={pos} value={pos} className="text-white font-mono">
-                      {pos}
+                  {slotOptions.map(opt => (
+                    <SelectItem
+                      key={opt.position}
+                      value={opt.position}
+                      disabled={!opt.available}
+                      className="text-white font-mono"
+                    >
+                      <span>{opt.position}</span>
+                      <span className="ml-2 text-xs font-sans text-slate-400">
+                        {opt.isCurrent
+                          ? '(current)'
+                          : opt.occupant
+                            ? `swap with ${opt.occupant.uld_id}`
+                            : 'free'}
+                      </span>
+                      {!opt.available && opt.reason && (
+                        <span className="block text-xs font-sans text-slate-500">{opt.reason}</span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
+
+          {/* Move preview */}
+          {!plan.ok && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/40 text-sm text-red-300" role="alert">
+              <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{plan.error}</span>
+            </div>
+          )}
+          {plan.ok && (slotChanged || planDiff.resolved.length > 0 || planDiff.introduced.length > 0) && (
+            <div className="space-y-2 p-3 rounded-lg bg-slate-800/50 border border-slate-700 text-sm" data-testid="move-preview">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Effect of this change</p>
+              {plan.swapped && (
+                <div className="flex items-center gap-2 text-slate-300">
+                  <ArrowLeftRight className="w-4 h-4 text-blue-400 shrink-0" />
+                  <span>
+                    <span className="font-mono">{plan.swapped.uld_id}</span> moves to{' '}
+                    <span className="font-mono">{plan.swapped.position}</span> ({plan.swapped.section_name})
+                  </span>
+                </div>
+              )}
+              {planDiff.resolved.map(issue => (
+                <div key={`r-${issue.ruleId}`} className="flex items-start gap-2 text-green-400">
+                  <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>Resolves: {issue.ruleName}</span>
+                </div>
+              ))}
+              {planDiff.introduced.map(issue => (
+                <div key={`i-${issue.ruleId}`} className="flex items-start gap-2 text-red-400">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>New: {issue.message}</span>
+                </div>
+              ))}
+              {planDiff.remaining.length > 0 && (
+                <p className="text-slate-400">
+                  Still open: {planDiff.remaining.map(i => i.ruleName).join(', ')}
+                </p>
+              )}
+              {cgChanged && (
+                <p className="text-slate-400">
+                  CG: <span className="font-mono">{plan.before.cgPosition}%</span> →{' '}
+                  <span className="font-mono">{plan.after.cgPosition}%</span> MAC
+                </p>
+              )}
+              {planDiff.resolved.length === 0 && planDiff.introduced.length === 0 && planDiff.remaining.length === 0 && !cgChanged && !plan.swapped && (
+                <p className="text-slate-400">No change to warnings.</p>
+              )}
+            </div>
+          )}
 
           {/* Special Flags */}
           <div className="space-y-2">
@@ -267,7 +337,7 @@ export default function ULDEditor({
           <Button variant="outline" onClick={onClose} className="border-slate-600">
             Cancel
           </Button>
-          <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
+          <Button onClick={handleSave} disabled={!plan.ok} className="bg-blue-600 hover:bg-blue-700">
             Save Changes
           </Button>
         </DialogFooter>
