@@ -233,7 +233,7 @@ export const allowedDescriptions = (category, route: RouteProfile | null = null)
   return route ? cat.descriptions.filter(d => isCommodityAllowed(d, route)) : cat.descriptions;
 };
 
-export const getRandomDescription = (category, usedDescriptions = [], rng: Rng = mathRng, route: RouteProfile | null = null) => {
+export const getRandomDescription = (category, usedDescriptions: string[] = [], rng: Rng = mathRng, route: RouteProfile | null = null): string => {
   const cat = CARGO_CATEGORIES[category];
   if (!cat) return "General cargo";
 
@@ -241,7 +241,7 @@ export const getRandomDescription = (category, usedDescriptions = [], rng: Rng =
   const allowed = allowedDescriptions(category, route);
   const pool = allowed.length > 0 ? allowed : cat.descriptions;
   const fresh = pool.filter(d => !usedDescriptions.includes(d));
-  return rng.pick(fresh.length > 0 ? fresh : pool);
+  return rng.pick<string>(fresh.length > 0 ? fresh : pool);
 };
 
 export const getRandomWeight = (category, maxWeight, rng: Rng = mathRng) => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatWeight, convertWeight } from './AircraftData';
 import { format } from 'date-fns';
+import { partLabel } from './ShipmentInfo';
 
 export default function ManifestDocument({ flightData, cargoData, manifestNumber, displayUnit = 'KG' }) {
   if (!flightData || !cargoData) return null;
@@ -165,7 +166,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
                     displayUnit
                   )}
                 </td>
-                <td className="py-1">{uld.awb_number}</td>
+                <td className="py-1">{uld.awb_number}{partLabel(uld) ? ` (${partLabel(uld)})` : ''}</td>
                 <td className="py-1 truncate max-w-[200px]">{uld.cargo_description}</td>
               </tr>
             ))}

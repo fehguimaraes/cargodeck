@@ -17,6 +17,7 @@ import {
 import { formatWeight, convertWeight } from './AircraftData';
 import ULDEditor from './ULDEditor';
 import { SPECIAL_FLAGS } from './ValidationEngine';
+import { partLabel } from './ShipmentInfo';
 
 const FLAG_ICONS = {
   DG: AlertTriangle,
@@ -212,6 +213,7 @@ function EditableULDItem({ uld, displayUnit, isExpanded, onToggle, onEdit, editM
             <FileText className="w-4 h-4 text-slate-500" />
             <span className="text-slate-400">AWB:</span>
             <span className="font-mono text-white">{uld.awb_number}</span>
+            {partLabel(uld) && <span className="text-xs text-slate-500">part {partLabel(uld)} of this shipment</span>}
           </div>
           
           {/* Shipper */}

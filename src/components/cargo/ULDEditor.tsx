@@ -32,6 +32,7 @@ import {
 import { SPECIAL_FLAGS } from './ValidationEngine';
 import { getAircraftConfig } from './AircraftData';
 import { getSlotOptions, getSectionOptions, pickDefaultPosition, planMove } from './MoveEngine';
+import { partLabel, otherParts } from './ShipmentInfo';
 
 const FLAG_ICONS = {
   DG: AlertTriangle,
@@ -226,6 +227,14 @@ export default function ULDEditor({
               </Select>
             </div>
           </div>
+
+          {/* Same shipment, other ULDs */}
+          {otherParts(ulds, uld).length > 0 && (
+            <p className="text-xs text-slate-400 p-3 rounded-lg bg-slate-800/50 border border-slate-700" data-testid="shipment-parts">
+              Part {partLabel(uld)} of shipment <span className="font-mono">{uld.awb_number}</span>. Other parts:{' '}
+              {otherParts(ulds, uld).map(u => `${u.uld_id} at ${u.position} (${u.section_name})`).join(', ')}
+            </p>
+          )}
 
           {/* Move preview */}
           {!plan.ok && (

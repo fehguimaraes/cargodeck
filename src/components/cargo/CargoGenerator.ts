@@ -50,6 +50,9 @@ export const generateCargoLoad = ({
   
   let remainingPayload = effectivePayload;
   let uldCounter = 1;
+
+  // A shipment is one air waybill: one commodity, one shipper, one consignee. A big one fills several ULDs.
+  let shipment: Shipment | null = null;
   
   // Get available categories
   const availableCategories = cargoMode === 'single' 
@@ -88,27 +91,36 @@ export const generateCargoLoad = ({
       const uldType = rng.pick<string>(section.uldTypes);
       const uldSpec = ULD_TYPES[uldType];
       
-      // Select cargo category
-      const category = rng.weighted<string>(availableCategories, c => categoryWeight(route, c));
+      // Start a new shipment when the last one has all its ULDs
+      if (!shipment || shipment.remaining <= 0) {
+        const category = rng.weighted<string>(availableCategories, c => categoryWeight(route, c));
+        const description = getRandomDescription(category, usedDescriptions, rng, route);
+        usedDescriptions.push(description);
+        const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng, near: route.origin });
+        const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng, near: route.destination });
+        usedShippers.push(shipper.name);
+        usedConsignees.push(consignee.name);
+        shipment = {
+          category,
+          description,
+          shipper,
+          consignee,
+          awb: generateAWBNumber(rng),
+          remaining: shipmentSize(category, rng)
+        };
+      }
+
+      const { category, description, shipper, consignee } = shipment;
       const catData = CARGO_CATEGORIES[category];
-      
+
       // Calculate weight for this ULD
       const maxUldCargo = uldSpec.maxGross - uldSpec.tare;
       const targetUldWeight = getRandomWeight(category, maxUldCargo, rng);
       const actualWeight = Math.min(targetUldWeight, remainingPayload, section.maxWeight - sectionTotal);
-      
+
       if (actualWeight < 100) continue; // Skip very small loads
-      
-      // Generate cargo description
-      const description = getRandomDescription(category, usedDescriptions, rng, route);
-      usedDescriptions.push(description);
-      
-      // Generate shipper/consignee
-      const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng }) as { name: string; city: string; country: string; type: string };
-      const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng }) as { name: string; city: string; country: string; type: string };
-      usedShippers.push(shipper.name);
-      usedConsignees.push(consignee.name);
-      
+      shipment.remaining--;
+
       // Generate ULD ID
       const uldId = generateUldId(uldType, uldCounter++, rng);
       
@@ -129,7 +141,10 @@ export const generateCargoLoad = ({
         category_code: catData.code,
         shipper: shipper,
         consignee: consignee,
-        awb_number: generateAWBNumber(rng),
+        awb_number: shipment.awb,
+        shipment_part: 1,
+        shipment_parts: 1,
+        shipment_weight: Math.round(actualWeight),
         temp_controlled: catData.tempControlled,
         temp_requirement: catData.tempRange || null,
         temp_advisory: catData.tempAdvisory || null,
@@ -151,6 +166,18 @@ export const generateCargoLoad = ({
     };
   }
   
+  // Now that it is known how many ULDs each shipment really got, say so on every part
+  const parts: Record<string, typeof ulds> = {};
+  for (const uld of ulds) (parts[uld.awb_number] ||= []).push(uld);
+  for (const group of Object.values(parts)) {
+    const weight = group.reduce((sum, u) => sum + u.weight, 0);
+    group.forEach((u, i) => {
+      u.shipment_part = i + 1;
+      u.shipment_parts = group.length;
+      u.shipment_weight = weight;
+    });
+  }
+
   // Calculate totals and CG
   const totalWeight = ulds.reduce((sum, u) => sum + u.weight, 0);
   const cgPosition = calculateCG(ulds, config);
@@ -185,6 +212,26 @@ export const generateCargoLoad = ({
     scenarioNote: scenario?.documentNotes || null
   };
 };
+
+interface Shipment {
+  category: string;
+  description: string;
+  shipper: { name: string; city: string; country: string; type: string };
+  consignee: { name: string; city: string; country: string; type: string };
+  awb: string;
+  /** ULDs still to be filled with this shipment */
+  remaining: number;
+}
+
+/** The most ULDs one shipment of this category tends to fill. Parcels and parts for a plant run big, medicine and DG small. */
+export const MAX_SHIPMENT_ULDS: Record<string, number> = {
+  ecommerce: 6, automotive: 5, industrial_machinery: 4, seafood: 4, textiles: 4,
+  general_freight: 3, electronics: 3, pharmaceuticals: 2, dangerous_goods: 2, live_animals: 2
+};
+
+/** 1 to the category's maximum, leaning towards small shipments. */
+const shipmentSize = (category: string, rng: Rng) =>
+  1 + Math.floor(Math.pow(rng.next(), 1.6) * (MAX_SHIPMENT_ULDS[category] ?? 2));
 
 const generateUldId = (type, counter, rng: Rng) => {
   const prefix = type === 'BULK' ? 'BLK' : type;

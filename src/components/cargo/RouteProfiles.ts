@@ -333,3 +333,20 @@ export const prefixRegions = (): string[] => [
   ...Object.values(PREFIXES).map(([region]) => region),
   ...Object.values(LETTER_FALLBACK).map(([region]) => region)
 ];
+
+// Company data writes some countries in short form.
+const COUNTRY_ALIASES: Record<string, string> = { USA: 'United States', UAE: 'United Arab Emirates', UK: 'United Kingdom' };
+
+/** Region of a country as written in the company tables (null when it is not one CargoDeck knows). */
+export const regionOfCountry = (country: string | null | undefined): string | null => {
+  if (!country) return null;
+  const name = COUNTRY_ALIASES[country] || country;
+  for (const [region, known] of [...Object.values(PREFIXES), ...Object.values(LETTER_FALLBACK)]) {
+    if (known === name) return region;
+  }
+  return null;
+};
+
+/** Canonical country name (the one a Place carries), for matching companies to airports. */
+export const canonicalCountry = (country: string | null | undefined): string | null =>
+  country ? COUNTRY_ALIASES[country] || country : null;

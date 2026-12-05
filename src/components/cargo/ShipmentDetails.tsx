@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES } from './CargoCategories';
+import { partLabel } from './ShipmentInfo';
 
 export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
   if (!uld) return null;
@@ -41,6 +42,11 @@ export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
             </div>
             <span className="font-mono text-white font-bold">{uld.awb_number}</span>
           </div>
+          {partLabel(uld) && (
+            <p className="text-xs text-slate-400">
+              Part {partLabel(uld)} of this shipment: {uld.shipment_weight?.toLocaleString()} kg in total across {uld.shipment_parts} ULDs.
+            </p>
+          )}
           
           <Separator className="bg-slate-700" />
           

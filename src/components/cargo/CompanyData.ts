@@ -2,6 +2,10 @@
 
 import { mathRng } from './Random';
 import type { Rng } from './Random';
+import { canonicalCountry } from './RouteProfiles';
+import { generateRegionalCompany } from './RegionalCompanies';
+import type { Company } from './RegionalCompanies';
+import type { Place } from './RouteProfiles';
 
 export const FICTIONAL_COMPANIES = {
   general_freight: {
@@ -250,6 +254,12 @@ export const REAL_WORLD_COMPANIES: Record<
 };
 
 
+const countryOf = (company: Company) => canonicalCountry(company.country);
+
+/** Chance of making up a local company even when the tables have one, so a busy airport does not always show the same names. */
+const MADE_UP_CHANCE = 0.25;
+const REPEAT_PENALTY = 0.3;
+
 export const getRandomCompany = (
   category: string,
   type: "shipper" | "consignee",
@@ -257,41 +267,36 @@ export const getRandomCompany = (
   options: {
     useRealWorld?: boolean;     // enable real-world pool
     realWorldWeight?: number;   // 0..1 chance to pick from real-world when enabled
-    allowFallbackRepeat?: boolean;
     rng?: Rng;
+    /** the airport this company is "from": the company is in that airport's country */
+    near?: Place | null;
   } = {}
-) => {
-  const {
-    useRealWorld = false,
-    realWorldWeight = 0.35,
-    allowFallbackRepeat = true,
-    rng = mathRng
-  } = options;
-  const pickRandom = <T,>(arr: T[]) => rng.pick(arr);
+): Company => {
+  const { useRealWorld = false, realWorldWeight = 0.35, rng = mathRng, near = null } = options;
 
   const ficCat = FICTIONAL_COMPANIES[category] || FICTIONAL_COMPANIES.general_freight;
-  const ficList = type === "shipper" ? ficCat.shippers : ficCat.consignees;
+  const ficList: Company[] = type === "shipper" ? ficCat.shippers : ficCat.consignees;
 
   const realCat = REAL_WORLD_COMPANIES[category] || REAL_WORLD_COMPANIES.general_freight;
-  const realList = realCat ? (type === "shipper" ? realCat.shippers : realCat.consignees) : [];
+  const realList: Company[] = realCat ? (type === "shipper" ? realCat.shippers : realCat.consignees) : [];
 
-  const pool =
-    useRealWorld && realList.length > 0 && rng.chance(realWorldWeight)
-      ? realList
-      : ficList;
+  const wantReal = useRealWorld && realList.length > 0 && rng.chance(realWorldWeight);
 
-  const available = pool.filter(c => !usedCompanies.includes(c.name));
-  if (available.length > 0) return pickRandom(available);
-
-  // If exhausted, optionally fall back to the other pool before repeating
-  if (allowFallbackRepeat) {
-    const otherPool = pool === ficList ? realList : ficList;
-    const otherAvailable = otherPool.filter(c => !usedCompanies.includes(c.name));
-    if (otherAvailable.length > 0) return pickRandom(otherAvailable);
+  // Unknown airport: nothing to match, so any company will do (the ones already used are less likely).
+  if (!near || !near.known) {
+    return rng.weighted(wantReal ? realList : ficList, c => (usedCompanies.includes(c.name) ? REPEAT_PENALTY : 1));
   }
 
-  // Last resort: repeat from current pool
-  return pickRandom(pool);
+  // Known airport: the company has to be in its country. Use the tables when they have someone there who is not
+  // on the manifest yet; otherwise make one up.
+  const local = (list: Company[]) => list.filter(c => countryOf(c) === near.country && !usedCompanies.includes(c.name));
+  const realLocal = wantReal ? local(realList) : [];
+  if (realLocal.length > 0) return rng.pick(realLocal);
+
+  const ficLocal = local(ficList);
+  if (ficLocal.length > 0 && !rng.chance(MADE_UP_CHANCE)) return rng.pick(ficLocal);
+
+  return generateRegionalCompany(category, type, near, usedCompanies, rng);
 };
 
 // Generate realistic AWB (Air Waybill) number

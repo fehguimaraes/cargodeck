@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES } from './CargoCategories';
+import { partLabel } from './ShipmentInfo';
 
 export default function ULDList({ ulds, displayUnit = 'KG', groupBySection = true }) {
   const [expandedUlds, setExpandedUlds] = useState(new Set());
@@ -123,6 +124,7 @@ function ULDItem({ uld, displayUnit, isExpanded, onToggle }) {
             <FileText className="w-4 h-4 text-slate-500" />
             <span className="text-slate-400">AWB:</span>
             <span className="font-mono text-white">{uld.awb_number}</span>
+            {partLabel(uld) && <span className="text-xs text-slate-500">part {partLabel(uld)} of this shipment</span>}
           </div>
           
           {/* Shipper */}
