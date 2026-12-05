@@ -64,8 +64,8 @@ describe('seeded generation', () => {
 // generator produces, bump DATA_VERSION in Random.ts and update the fingerprint below: otherwise
 // seeds that people saved would silently start producing different manifests.
 describe('generation fingerprint', () => {
-  const fingerprint = (seed: string) => {
-    const cargo = generateCargoLoad({ ...inputs, seed });
+  const fingerprint = (seed: string, route = {}) => {
+    const cargo = generateCargoLoad({ ...inputs, ...route, seed });
     const text = cargo.ulds.map(u => [u.uld_id, u.position, u.weight, u.category, u.cargo_description, u.awb_number].join('|')).join('\n');
     let h = 2166136261;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
@@ -73,7 +73,8 @@ describe('generation fingerprint', () => {
   };
 
   it('is unchanged for the data version', () => {
-    expect(DATA_VERSION).toBe(1);
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('32 ULDs, 73760 kg, fc03e6ed');
+    expect(DATA_VERSION).toBe(2);
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('32 ULDs, 76772 kg, 863f02e3');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('32 ULDs, 74432 kg, 8995e896');
   });
 });

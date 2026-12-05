@@ -2,6 +2,8 @@
 
 import { mathRng } from './Random';
 import type { Rng } from './Random';
+import type { RouteProfile } from './RouteProfiles';
+import { isCommodityAllowed } from './CommodityRules';
 
 export const CARGO_CATEGORIES = {
   general_freight: {
@@ -224,14 +226,22 @@ export const CARGO_CATEGORIES = {
   }
 };
 
-export const getRandomDescription = (category, usedDescriptions = [], rng: Rng = mathRng) => {
+/** Descriptions of a category that make sense on this route (all of them when no route is given). */
+export const allowedDescriptions = (category, route: RouteProfile | null = null): string[] => {
+  const cat = CARGO_CATEGORIES[category];
+  if (!cat) return [];
+  return route ? cat.descriptions.filter(d => isCommodityAllowed(d, route)) : cat.descriptions;
+};
+
+export const getRandomDescription = (category, usedDescriptions = [], rng: Rng = mathRng, route: RouteProfile | null = null) => {
   const cat = CARGO_CATEGORIES[category];
   if (!cat) return "General cargo";
-  
-  const available = cat.descriptions.filter(d => !usedDescriptions.includes(d));
-  if (available.length === 0) return rng.pick(cat.descriptions);
-  
-  return rng.pick(available);
+
+  // Hard rules first: only what the route allows. Then prefer what has not been used yet.
+  const allowed = allowedDescriptions(category, route);
+  const pool = allowed.length > 0 ? allowed : cat.descriptions;
+  const fresh = pool.filter(d => !usedDescriptions.includes(d));
+  return rng.pick(fresh.length > 0 ? fresh : pool);
 };
 
 export const getRandomWeight = (category, maxWeight, rng: Rng = mathRng) => {

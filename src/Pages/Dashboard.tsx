@@ -121,6 +121,8 @@ export default function Dashboard() {
         primaryCategory: effectivePrimaryCategory,
         useRealWorldCompanies: config.useRealWorldCompanies,
         scenario: scenario,
+        origin: flightData.origin,
+        destination: flightData.destination,
         seed
       });
       

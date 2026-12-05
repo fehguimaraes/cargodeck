@@ -5,7 +5,7 @@
 // tables, new rules...), bump DATA_VERSION. Old seeds then still parse, but are flagged as made
 // with older data instead of silently producing a different manifest.
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 export interface Rng {
   /** uniform in [0, 1) */

@@ -4,11 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Plane, MapPin, Clock, Weight, Route } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
 import { FACTOR_LABELS } from './PayloadPlanner';
+import { resolveRoute } from './RouteProfiles';
 
 export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
   if (!flightData) return null;
 
   const plan = flightData.payload_plan;
+  const route = resolveRoute(flightData.origin, flightData.destination);
   const ceiling = plan ? plan.ceiling : flightData.total_payload;
   const planUnit = plan ? plan.unit : flightData.payload_unit;
   const payloadDisplay = displayUnit === planUnit ? ceiling : convertWeight(ceiling, planUnit, displayUnit);
@@ -42,6 +44,13 @@ export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
             <p className="text-xs text-slate-400 mt-1 truncate max-w-[120px]">{flightData.destination_name}</p>
           </div>
         </div>
+
+        {/* What this route tends to carry */}
+        <p className="text-xs text-slate-400 bg-slate-800/50 rounded-lg p-3">
+          {route.summary
+            ? <>Route profile: <span className="text-slate-200">{route.summary}</span>. Cargo mix follows the route.</>
+            : <>Airport codes not recognised: cargo mix is not route-specific and region-bound commodities are left out.</>}
+        </p>
 
         {/* Details Grid */}
         <div className="grid grid-cols-2 gap-3">

@@ -4,6 +4,7 @@ import { getAircraftConfig, ULD_TYPES, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES, getRandomDescription, getRandomWeight } from './CargoCategories';
 import { getRandomCompany, generateAWBNumber } from './CompanyData';
 import { createRng, newSeed } from './Random';
+import { resolveRoute, categoryWeight } from './RouteProfiles';
 import type { Rng } from './Random';
 
 export const generateCargoLoad = ({
@@ -14,6 +15,8 @@ export const generateCargoLoad = ({
   primaryCategory = 'general_freight',
   useRealWorldCompanies = false,
   scenario = null,
+  origin = '',
+  destination = '',
   seed = undefined
 }: {
   aircraftType: string;
@@ -23,12 +26,16 @@ export const generateCargoLoad = ({
   primaryCategory?: string;
   useRealWorldCompanies?: boolean;
   scenario?: { documentNotes?: string } | null;
+  /** ICAO codes: they decide which categories and commodities are likely, or possible at all */
+  origin?: string;
+  destination?: string;
   /** same seed + same inputs => same manifest; a new one is made when omitted */
   seed?: string;
 }) => {
   const config = getAircraftConfig(aircraftType);
   const manifestSeed = seed ?? newSeed();
   const rng = createRng(manifestSeed, 'cargo');
+  const route = resolveRoute(origin, destination);
   
   // Convert payload to KG for internal calculations
   const payloadKg = payloadUnit === 'LBS' ? convertWeight(totalPayload, 'LBS', 'KG') : totalPayload;
@@ -82,7 +89,7 @@ export const generateCargoLoad = ({
       const uldSpec = ULD_TYPES[uldType];
       
       // Select cargo category
-      const category = rng.pick<string>(availableCategories);
+      const category = rng.weighted<string>(availableCategories, c => categoryWeight(route, c));
       const catData = CARGO_CATEGORIES[category];
       
       // Calculate weight for this ULD
@@ -93,7 +100,7 @@ export const generateCargoLoad = ({
       if (actualWeight < 100) continue; // Skip very small loads
       
       // Generate cargo description
-      const description = getRandomDescription(category, usedDescriptions, rng);
+      const description = getRandomDescription(category, usedDescriptions, rng, route);
       usedDescriptions.push(description);
       
       // Generate shipper/consignee
@@ -158,6 +165,7 @@ export const generateCargoLoad = ({
   
   return {
     seed: manifestSeed,
+    routeProfile: route.summary,
     ulds,
     sectionWeights,
     totalWeight: Math.round(totalWeight),
