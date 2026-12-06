@@ -62,3 +62,29 @@ export const cellKind = (uld: any | null): 'empty' | 'dg' | 'animal' | 'temp' | 
   if (uld.temp_controlled) return 'temp';
   return 'general';
 };
+
+// ---------------------------------------------------------------------------------------------
+// Dropping a ULD on a position (drag and drop on the map)
+// ---------------------------------------------------------------------------------------------
+
+import { getAircraftConfig } from './AircraftData';
+import { planMove } from './MoveEngine';
+
+export interface DropPlan {
+  /** 'move' to an empty position, 'swap' with the occupant, 'invalid' when the rules refuse it, 'same' when nothing changes */
+  verdict: 'move' | 'swap' | 'invalid' | 'same';
+  reason?: string;
+  plan?: any;
+}
+
+/** What would happen if `uld` were dropped on `position` of `section`: the same rules as the editor dialog. */
+export const planDrop = (ulds: any[], uld: any, section: string, position: string, aircraftType: string, enabledRules: any = null): DropPlan => {
+  if (uld.section === section && uld.position === position) return { verdict: 'same' };
+  if (uld.locked) return { verdict: 'invalid', reason: 'This ULD is locked' };
+  const config = getAircraftConfig(aircraftType);
+  const target = config.sections[section];
+  if (!target) return { verdict: 'invalid', reason: 'Unknown section' };
+  const plan = planMove(ulds, { ...uld, section, section_name: target.name, position }, aircraftType, enabledRules);
+  if (!plan.ok) return { verdict: 'invalid', reason: plan.error };
+  return { verdict: plan.swapped ? 'swap' : 'move', plan };
+};

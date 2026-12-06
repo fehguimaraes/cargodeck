@@ -34,3 +34,33 @@ describe('position map', () => {
     expect(cellKind({})).toBe('general');
   });
 });
+
+import { planDrop } from './PositionLayout';
+
+describe('planDrop', () => {
+  const ulds = load.ulds;
+  const main = ulds.filter(u => u.section === 'mainDeck');
+  const a = main[0];
+  const b = main[1];
+  const empty = main[2].position;
+  const without = ulds.filter(u => u !== main[2]);
+  it('same position changes nothing', () => expect(planDrop(ulds, a, a.section, a.position, 'B77F').verdict).toBe('same'));
+  it('an empty position is a move', () => {
+    const r = planDrop(without, a, 'mainDeck', empty, 'B77F');
+    expect(r.verdict).toBe('move');
+    expect(r.plan.updates[0].position).toBe(empty);
+  });
+  it('an occupied position is a swap of the two', () => {
+    const r = planDrop(ulds, a, 'mainDeck', b.position, 'B77F');
+    expect(r.verdict).toBe('swap');
+    expect(r.plan.updates.map(u => u.position).sort()).toEqual([a.position, b.position].sort());
+  });
+  it('a locked ULD cannot be dropped anywhere', () => {
+    expect(planDrop(without, { ...a, locked: true }, 'mainDeck', empty, 'B77F').verdict).toBe('invalid');
+  });
+  it('a main deck pallet does not fit a hold position', () => {
+    const r = planDrop(ulds, a, 'forwardHold', config.sections.forwardHold.positions[0], 'B77F');
+    expect(r.verdict).toBe('invalid');
+    expect(r.reason).toBeTruthy();
+  });
+});
