@@ -194,14 +194,8 @@ const HUB_CITY: Record<string, string> = {
 // The curated tables write these countries short, so made-up companies do too.
 const DISPLAY_COUNTRY: Record<string, string> = { 'United States': 'USA', 'United Arab Emirates': 'UAE', 'United Kingdom': 'UK' };
 
-/** A fictional company in the country of this airport (or at least its region). */
-export const generateRegionalCompany = (
-  category: string,
-  role: Role,
-  place: Place,
-  used: string[],
-  rng: Rng
-): Company => {
+/** A city for a company near this airport: the airport's own city often, else one from its country (or region). */
+export const pickCity = (place: Place, rng: Rng): { city: string; country: string; suffix: string } => {
   const known = place.country && COUNTRIES[place.country];
   const [fallbackCity, fallbackCountry] = REGION_FALLBACK[place.region] || ['Frankfurt', 'Germany'];
   const country = known ? place.country! : fallbackCountry;
@@ -212,7 +206,18 @@ export const generateRegionalCompany = (
   const city = known && hubCity && info.cities.includes(hubCity) && rng.chance(0.6)
     ? hubCity
     : (known ? rng.pick(info.cities) : fallbackCity);
+  return { city, country: DISPLAY_COUNTRY[country] || country, suffix: info.suffix };
+};
 
+/** A fictional company in the country of this airport (or at least its region). */
+export const generateRegionalCompany = (
+  category: string,
+  role: Role,
+  place: Place,
+  used: string[],
+  rng: Rng
+): Company => {
+  const { city, country, suffix } = pickCity(place, rng);
   const kinds = (KINDS[category] || KINDS.general_freight)[role];
 
   let name = '';
@@ -220,9 +225,9 @@ export const generateRegionalCompany = (
   for (let attempt = 0; attempt < 8; attempt++) {
     const [noun, kind] = rng.pick(kinds);
     const stem = rng.chance(0.55) ? city : rng.pick(STEMS);
-    name = `${stem} ${noun} ${info.suffix}`;
+    name = `${stem} ${noun} ${suffix}`;
     type = kind;
     if (!used.includes(name)) break;
   }
-  return { name, city, country: DISPLAY_COUNTRY[country] || country, type };
+  return { name, city, country, type };
 };

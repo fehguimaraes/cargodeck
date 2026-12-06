@@ -54,7 +54,7 @@ export default function Dashboard() {
     manualPayload: '',
     seed: '',
     displayUnit: 'KG',
-    useRealWorldCompanies: false
+    useRealWorldCompanies: true
   });
 
   // Validation results - recalculated when cargo changes
@@ -260,8 +260,8 @@ export default function Dashboard() {
         <Alert className="bg-slate-800/50 border-slate-700">
           <AlertTriangle className="h-4 w-4 text-amber-400" />
           <AlertDescription className="text-slate-400 text-xs">
-            <strong className="text-slate-300">Simulation Only:</strong> All company names, cargo details, and documents are fictional and generated for flight simulation purposes. 
-            No affiliation with any real companies is implied. This tool does not control simulator systems.
+            <strong className="text-slate-300">Simulation Only:</strong> Cargo, shipments, and documents are generated for flight simulation purposes. 
+            Company names may be real, used only for realism: no affiliation is implied and none of them handled these shipments. Turn off real-world names for fictional ones. This tool does not control simulator systems.
           </AlertDescription>
         </Alert>
       </div>

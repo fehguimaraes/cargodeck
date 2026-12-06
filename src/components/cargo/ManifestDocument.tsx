@@ -189,7 +189,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
         <div className="flex justify-between">
           <div>
             <p className="font-bold">SIMULATION DOCUMENT - NOT FOR REAL OPERATIONS</p>
-            <p>All company names and references are fictional and for simulation purposes only.</p>
+            <p>Cargo and shipment details are simulated. Any real company names are used for realism only, with no affiliation.</p>
           </div>
           <div className="text-right">
             <p>Generated: {currentDate}</p>

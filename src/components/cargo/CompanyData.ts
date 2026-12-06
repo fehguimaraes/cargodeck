@@ -3,7 +3,8 @@
 import { mathRng } from './Random';
 import type { Rng } from './Random';
 import { canonicalCountry } from './RouteProfiles';
-import { generateRegionalCompany } from './RegionalCompanies';
+import { generateRegionalCompany, pickCity } from './RegionalCompanies';
+import { realCompaniesFor } from './RealForwarders';
 import type { Company } from './RegionalCompanies';
 import type { Place } from './RouteProfiles';
 
@@ -260,19 +261,23 @@ const countryOf = (company: Company) => canonicalCountry(company.country);
 const MADE_UP_CHANCE = 0.25;
 const REPEAT_PENALTY = 0.3;
 
+/** How likely a curated manufacturer or distributor is next to a forwarder (forwarders carry most master waybills). */
+const DIRECT_WEIGHT = 0.5;
+
 export const getRandomCompany = (
   category: string,
   type: "shipper" | "consignee",
   usedCompanies: string[] = [],
   options: {
-    useRealWorld?: boolean;     // enable real-world pool
-    realWorldWeight?: number;   // 0..1 chance to pick from real-world when enabled
+    /** real company names: forwarders and carriers from the airport's country first */
+    useRealWorld?: boolean;
     rng?: Rng;
     /** the airport this company is "from": the company is in that airport's country */
     near?: Place | null;
   } = {}
 ): Company => {
-  const { useRealWorld = false, realWorldWeight = 0.35, rng = mathRng, near = null } = options;
+  const { useRealWorld = false, rng = mathRng, near = null } = options;
+  const penalty = (name: string) => (usedCompanies.includes(name) ? REPEAT_PENALTY : 1);
 
   const ficCat = FICTIONAL_COMPANIES[category] || FICTIONAL_COMPANIES.general_freight;
   const ficList: Company[] = type === "shipper" ? ficCat.shippers : ficCat.consignees;
@@ -280,20 +285,30 @@ export const getRandomCompany = (
   const realCat = REAL_WORLD_COMPANIES[category] || REAL_WORLD_COMPANIES.general_freight;
   const realList: Company[] = realCat ? (type === "shipper" ? realCat.shippers : realCat.consignees) : [];
 
-  const wantReal = useRealWorld && realList.length > 0 && rng.chance(realWorldWeight);
-
   // Unknown airport: nothing to match, so any company will do (the ones already used are less likely).
   if (!near || !near.known) {
-    return rng.weighted(wantReal ? realList : ficList, c => (usedCompanies.includes(c.name) ? REPEAT_PENALTY : 1));
+    return rng.weighted(useRealWorld && realList.length > 0 ? realList : ficList, c => penalty(c.name));
   }
 
-  // Known airport: the company has to be in its country. Use the tables when they have someone there who is not
-  // on the manifest yet; otherwise make one up.
-  const local = (list: Company[]) => list.filter(c => countryOf(c) === near.country && !usedCompanies.includes(c.name));
-  const realLocal = wantReal ? local(realList) : [];
-  if (realLocal.length > 0) return rng.pick(realLocal);
+  // Real names: the forwarders and carriers of the airport's country, and now and then a curated
+  // manufacturer or distributor that is based there. Countries with nobody listed fall through to made-up names.
+  if (useRealWorld) {
+    const forwarders = realCompaniesFor(near, category);
+    const direct = realList.filter(c => countryOf(c) === near.country);
+    if (forwarders.length + direct.length > 0) {
+      const pick = rng.weighted<{ name: string; type: string; direct?: Company }>(
+        [...forwarders, ...direct.map(c => ({ name: c.name, type: c.type, direct: c }))],
+        c => (c.direct ? DIRECT_WEIGHT : 1) * penalty(c.name)
+      );
+      if (pick.direct) return pick.direct;
+      const { city, country } = pickCity(near, rng);
+      return { name: pick.name, type: pick.type, city, country };
+    }
+  }
 
-  const ficLocal = local(ficList);
+  // Fictional: the company has to be in the airport's country. Use the tables when they have someone there
+  // who is not on the manifest yet; otherwise make one up.
+  const ficLocal = ficList.filter(c => countryOf(c) === near.country && !usedCompanies.includes(c.name));
   if (ficLocal.length > 0 && !rng.chance(MADE_UP_CHANCE)) return rng.pick(ficLocal);
 
   return generateRegionalCompany(category, type, near, usedCompanies, rng);

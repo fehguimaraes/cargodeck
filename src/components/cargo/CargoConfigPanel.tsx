@@ -197,7 +197,7 @@ export default function CargoConfigPanel({ config, onChange, payloadPlan = null 
               Real-World Company Names
             </Label>
             <p className="text-xs text-slate-500">
-              Use actual company names (simulation only)
+              Real forwarders and carriers from each airport's country (simulation only)
             </p>
           </div>
           <Switch
