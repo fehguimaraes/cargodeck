@@ -7,7 +7,7 @@ import { formatWeight, convertWeight } from './AircraftData';
 export default function PayloadUtilization({ cargoData, displayUnit = 'KG' }) {
   if (!cargoData) return null;
 
-  const { totalWeight, aircraftMaxPayload, payloadUtilization, cgPosition, cgRange, cgTarget, sectionWeights } = cargoData;
+  const { totalWeight, aircraftMaxPayload, payloadUtilization, cgPosition, cgRange, cgTarget, sectionWeights, targetWeight, targetReached, volumeUtilization, volumeUsed, volumeCapacity, averageDensity } = cargoData;
 
   const displayTotalWeight = displayUnit === 'KG' 
     ? totalWeight 
@@ -51,6 +51,29 @@ export default function PayloadUtilization({ cargoData, displayUnit = 'KG' }) {
             </span>
           </div>
         </div>
+
+        {/* Volume: what the load is made of, against what the positions can hold */}
+        {volumeCapacity > 0 && (
+          <div className="bg-slate-800/50 rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-slate-400">Volume</span>
+              <span className="text-white font-mono">
+                {volumeUsed} / {volumeCapacity} m³ ({volumeUtilization}%)
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-500">Average density</span>
+              <span className="text-slate-300 font-mono">{averageDensity} kg/m³</span>
+            </div>
+            {targetReached === false && (
+              <p className="text-xs text-amber-400">
+                Volume limited: the positions are full at {formatWeight(displayTotalWeight, displayUnit)}, short of the{' '}
+                {formatWeight(displayUnit === 'KG' ? targetWeight : convertWeight(targetWeight, 'KG', displayUnit), displayUnit)} asked for.
+                The cargo on this route is too light, or this aircraft's position layout is a simplified one, to carry more.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* CG Position */}
         <div className="bg-slate-800/50 rounded-lg p-3 space-y-2">

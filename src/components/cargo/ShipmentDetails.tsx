@@ -64,6 +64,14 @@ export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
               <p className="text-slate-500 text-xs">Net Weight</p>
               <p className="text-white font-mono">{formatWeight(displayWeight, displayUnit)}</p>
             </div>
+            {uld.volume > 0 && (
+              <div>
+                <p className="text-slate-500 text-xs">Volume</p>
+                <p className="text-white font-mono">
+                  {uld.volume} m³ <span className="text-slate-400">· {Math.round(uld.weight / uld.volume)} kg/m³</span>
+                </p>
+              </div>
+            )}
             <div>
               <p className="text-slate-500 text-xs">Category</p>
               <p className="text-white">{uld.category_name}</p>

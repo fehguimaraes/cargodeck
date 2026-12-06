@@ -110,7 +110,8 @@ export default function CargoConfigPanel({ config, onChange, payloadPlan = null 
             </RadioGroup>
             <p className="text-xs text-slate-500">
               Ceiling: {formatWeight(payloadPlan.ceiling, payloadPlan.unit)}. Auto loads a share of it.
-              The generator aims for the target and can fall short of it when ULD positions run out, mostly near the ceiling.
+              Weight comes from volume times density, so the generator picks denser commodities for a heavier target.
+              It can still fall short near the ceiling, when the ULD positions are full before the weight is reached (a volume limited load).
             </p>
 
             <Collapsible>

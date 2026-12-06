@@ -1,13 +1,19 @@
 // Cargo generation logic - distributes payload into ULDs across aircraft sections
 
-import { getAircraftConfig, ULD_TYPES, convertWeight } from './AircraftData';
-import { CARGO_CATEGORIES, getRandomDescription, getRandomWeight } from './CargoCategories';
+import { getAircraftConfig, ULD_TYPES, uldVolume, convertWeight } from './AircraftData';
+import { CARGO_CATEGORIES, getRandomDescription } from './CargoCategories';
+import { FILL, PIECE_JITTER, requiredDensity, densityFit, sampleDensity } from './Density';
 import { getRandomCompany, generateAWBNumber } from './CompanyData';
 import { createRng, newSeed } from './Random';
 import { resolveRoute, categoryWeight } from './RouteProfiles';
 import { pickDgEntry, makeDgLine, buildNotocItems } from './DangerousGoods';
 import type { DgEntry } from './DangerousGoods';
 import type { Rng } from './Random';
+
+/** A load within this share of the target counts as having reached it. */
+export const TARGET_TOLERANCE = 0.97;
+const MAX_RETRIES = 4;
+const RETRY_BOOST = 1.12;
 
 export const generateCargoLoad = ({
   aircraftType,
@@ -19,7 +25,8 @@ export const generateCargoLoad = ({
   scenario = null,
   origin = '',
   destination = '',
-  seed = undefined
+  seed = undefined,
+  occupiedPositions = []
 }: {
   aircraftType: string;
   totalPayload: number;
@@ -33,6 +40,8 @@ export const generateCargoLoad = ({
   destination?: string;
   /** same seed + same inputs => same manifest; a new one is made when omitted */
   seed?: string;
+  /** positions that already hold a ULD (locked ones): nothing is generated there */
+  occupiedPositions?: string[];
 }) => {
   const config = getAircraftConfig(aircraftType);
   const manifestSeed = seed ?? newSeed();
@@ -46,60 +55,56 @@ export const generateCargoLoad = ({
   const effectivePayload = Math.min(payloadKg, config.maxPayload);
   
   const ulds = [];
-  const usedDescriptions = [];
-  const usedShippers = [];
-  const usedConsignees = [];
-  
-  let remainingPayload = effectivePayload;
   let uldCounter = 1;
+  const occupied = new Set(occupiedPositions);
 
   // A shipment is one air waybill: one commodity, one shipper, one consignee. A big one fills several ULDs.
-  let shipment: Shipment | null = null;
-  
   // Get available categories
   const availableCategories = cargoMode === 'single' 
     ? [primaryCategory]
     : Object.keys(CARGO_CATEGORIES);
-  
-  // Distribute across sections with weighted priority (main deck first, then holds)
+
+  // Lay out every free position first: which ULD type goes where, and how much room that is.
   const sectionOrder = ['mainDeck', 'forwardHold', 'aftHold', 'bulk'];
-  const sectionTargets = {
-    mainDeck: 0.65,
-    forwardHold: 0.18,
-    aftHold: 0.12,
-    bulk: 0.05
-  };
-  
-  const sectionWeights = {};
-  
+  const slots: Slot[] = [];
   for (const sectionKey of sectionOrder) {
     const section = config.sections[sectionKey];
-    if (!section || remainingPayload <= 0) continue;
-    
-    const targetWeight = Math.min(
-      effectivePayload * sectionTargets[sectionKey],
-      section.maxWeight,
-      remainingPayload
-    );
-    
-    let sectionTotal = 0;
-    // Shuffle positions for variety
-    const positions = rng.shuffle(section.positions);
-    
-    for (const position of positions) {
-      if (remainingPayload <= 0 || sectionTotal >= targetWeight) break;
-      
-      // Select ULD type for this position
+    if (!section) continue;
+    // shuffled, so shipments are not always side by side
+    for (const position of rng.shuffle<string>(section.positions.filter(p => !occupied.has(p)))) {
       const uldType = rng.pick<string>(section.uldTypes);
-      const uldSpec = ULD_TYPES[uldType];
-      
+      slots.push({ sectionKey, position, uldType, volume: uldVolume(uldType, section) });
+    }
+  }
+  const capacityVolume = slots.reduce((sum, slot) => sum + slot.volume, 0);
+
+  // The weight asked for decides what the load must average per m3, and so which commodities fit.
+  // A single-commodity load has no say in it: it weighs what its commodity weighs.
+  const required = cargoMode === 'single' ? 0 : requiredDensity(effectivePayload, capacityVolume);
+
+  // Steps 1 and 2, as a draft that can be redone: a first try that falls short of a heavy target
+  // is retried leaning harder on dense commodities (with its own seeded stream, so it stays
+  // reproducible). The first draft is the plain one; retries only happen when it came up short.
+  const draft = (boost: number, draftRng: Rng) => {
+    const wanted = required * boost;
+    const usedDescriptions: string[] = [];
+    const usedShippers: string[] = [];
+    const usedConsignees: string[] = [];
+    let shipment: Shipment | null = null;
+
+    // Step 1: fill every position with the volume the commodity would take, at its density.
+    const candidates: Candidate[] = [];
+    for (const slot of slots) {
+      const uldSpec = ULD_TYPES[slot.uldType];
+      const section = config.sections[slot.sectionKey];
+
       // Start a new shipment when the last one has all its ULDs
       if (!shipment || shipment.remaining <= 0) {
-        const category = rng.weighted<string>(availableCategories, c => categoryWeight(route, c));
-        const description = getRandomDescription(category, usedDescriptions, rng, route);
+        const category = draftRng.weighted<string>(availableCategories, c => categoryWeight(route, c) * densityFit(c, wanted));
+        const description = getRandomDescription(category, usedDescriptions, draftRng, route);
         usedDescriptions.push(description);
-        const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng, near: route.origin });
-        const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng, near: route.destination });
+        const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng: draftRng, near: route.origin });
+        const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng: draftRng, near: route.destination });
         usedShippers.push(shipper.name);
         usedConsignees.push(consignee.name);
         shipment = {
@@ -107,69 +112,104 @@ export const generateCargoLoad = ({
           description,
           shipper,
           consignee,
-          awb: generateAWBNumber(rng),
-          dg: pickDgEntry(category, description, rng),
-          remaining: shipmentSize(category, rng)
+          awb: generateAWBNumber(draftRng),
+          dg: pickDgEntry(category, description, draftRng),
+          density: sampleDensity(category, draftRng),
+          remaining: shipmentSize(category, draftRng)
         };
       }
-
-      const { category, description, shipper, consignee } = shipment;
-      const catData = CARGO_CATEGORIES[category];
-
-      // Calculate weight for this ULD
-      const maxUldCargo = uldSpec.maxGross - uldSpec.tare;
-      const targetUldWeight = getRandomWeight(category, maxUldCargo, rng);
-      const actualWeight = Math.min(targetUldWeight, remainingPayload, section.maxWeight - sectionTotal);
-
-      if (actualWeight < 100) continue; // Skip very small loads
       shipment.remaining--;
 
-      const dgItems = shipment.dg ? [makeDgLine(shipment.dg, category, actualWeight, rng)] : [];
-      const hazmat = dgItems.some(line => line.notoc);
-
-      // Generate ULD ID
-      const uldId = generateUldId(uldType, uldCounter++, rng);
-      
-      // Build ULD object
-      const uld = {
-        uld_id: uldId,
-        uld_type: uldType,
-        uld_type_name: uldSpec.name,
-        position: position,
-        section: sectionKey,
-        section_name: section.name,
-        weight: Math.round(actualWeight),
-        gross_weight: Math.round(actualWeight + uldSpec.tare),
-        tare_weight: uldSpec.tare,
-        cargo_description: description,
-        category: category,
-        category_name: catData.name,
-        category_code: catData.code,
-        shipper: shipper,
-        consignee: consignee,
-        awb_number: shipment.awb,
-        shipment_part: 1,
-        shipment_parts: 1,
-        shipment_weight: Math.round(actualWeight),
-        temp_controlled: catData.tempControlled,
-        temp_requirement: catData.tempRange || null,
-        temp_advisory: catData.tempAdvisory || null,
-        dg_items: dgItems,
-        hazmat,
-        notoc_required: hazmat || category === 'live_animals',
-        lithium_battery: dgItems.some(line => line.lithium)
-      };
-      
-      ulds.push(uld);
-      sectionTotal += actualWeight;
-      remainingPayload -= actualWeight;
+      // weight = volume x fill x density, and never more than the ULD (or the hold) can take
+      const density = shipment.density * (1 + (draftRng.next() * 2 - 1) * PIECE_JITTER);
+      const fill = FILL.min + draftRng.next() * (FILL.max - FILL.min);
+      const maxCargo = Math.min(uldSpec.maxGross - uldSpec.tare, section.maxWeight);
+      candidates.push({ slot, shipment, density, weight: Math.min(slot.volume * fill * density, maxCargo) });
     }
-    
+
+    // Step 2: the weight target. When the positions hold more than that, some go unfilled or part
+    // filled, picked at random; when they hold less, the load is volume limited and falls short.
+    const accepted = new Map<Candidate, number>();
+    const sectionTotals: Record<string, number> = {};
+    let total = 0;
+    for (const candidate of draftRng.shuffle<Candidate>(candidates)) {
+      const { sectionKey } = candidate.slot;
+      const room = Math.min(effectivePayload - total, config.sections[sectionKey].maxWeight - (sectionTotals[sectionKey] || 0));
+      const weight = Math.floor(Math.min(candidate.weight, room));
+      if (weight < 100 || weight < candidate.weight * 0.25) continue; // not worth a ULD
+      accepted.set(candidate, weight);
+      sectionTotals[sectionKey] = (sectionTotals[sectionKey] || 0) + weight;
+      total += weight;
+    }
+    return { candidates, accepted, sectionTotals, total, rng: draftRng };
+  };
+
+  let chosen = draft(1, rng);
+  for (let retry = 1; retry <= MAX_RETRIES && cargoMode !== 'single' && chosen.total < effectivePayload * TARGET_TOLERANCE; retry++) {
+    const next = draft(Math.pow(RETRY_BOOST, retry), createRng(manifestSeed, `cargo-retry-${retry}`));
+    if (next.total > chosen.total) chosen = next;
+  }
+  const { candidates, accepted, sectionTotals } = chosen;
+  const rest = chosen.rng;
+
+  // Step 3: the ULDs, in position order. Dangerous goods are sized from the final weight.
+  const sectionWeights = {};
+  for (const candidate of candidates) {
+    const actualWeight = accepted.get(candidate);
+    if (actualWeight === undefined) continue;
+    const { slot, shipment: ship, density } = candidate;
+    const { category, description, shipper, consignee } = ship;
+    const { sectionKey, position, uldType } = slot;
+    const uldSpec = ULD_TYPES[uldType];
+    const section = config.sections[sectionKey];
+    const catData = CARGO_CATEGORIES[category];
+
+    const dgItems = ship.dg ? [makeDgLine(ship.dg, category, actualWeight, rest)] : [];
+    const hazmat = dgItems.some(line => line.notoc);
+
+    const uld = {
+      uld_id: generateUldId(uldType, uldCounter++, rest),
+      uld_type: uldType,
+      uld_type_name: uldSpec.name,
+      position: position,
+      section: sectionKey,
+      section_name: section.name,
+      weight: Math.round(actualWeight),
+      gross_weight: Math.round(actualWeight + uldSpec.tare),
+      tare_weight: uldSpec.tare,
+      volume: slot.volume,
+      volume_used: Math.round((actualWeight / density) * 10) / 10,
+      density: Math.round(density),
+      cargo_description: description,
+      category: category,
+      category_name: catData.name,
+      category_code: catData.code,
+      shipper: shipper,
+      consignee: consignee,
+      awb_number: ship.awb,
+      shipment_part: 1,
+      shipment_parts: 1,
+      shipment_weight: Math.round(actualWeight),
+      temp_controlled: catData.tempControlled,
+      temp_requirement: catData.tempRange || null,
+      temp_advisory: catData.tempAdvisory || null,
+      dg_items: dgItems,
+      hazmat,
+      notoc_required: hazmat || category === 'live_animals',
+      lithium_battery: dgItems.some(line => line.lithium)
+    };
+    ulds.push(uld);
+  }
+
+  for (const sectionKey of sectionOrder) {
+    const section = config.sections[sectionKey];
+    if (!section) continue;
+    const weight = sectionTotals[sectionKey] || 0;
     sectionWeights[sectionKey] = {
       name: section.name,
-      weight: Math.round(sectionTotal),
+      weight: Math.round(weight),
       maxWeight: section.maxWeight,
-      utilization: Math.round((sectionTotal / section.maxWeight) * 100)
+      utilization: Math.round((weight / section.maxWeight) * 100)
     };
   }
   
@@ -196,6 +236,10 @@ export const generateCargoLoad = ({
   const specialCargo = ulds.filter(u => u.temp_controlled || u.hazmat || u.notoc_required || u.lithium_battery);
   const notocRequired = ulds.some(u => u.notoc_required || u.hazmat);
   const notocItems = buildNotocItems(ulds);
+
+  // Volume against weight: which one the load ran out of
+  const volumeUsed = ulds.reduce((sum, u) => sum + u.volume_used, 0);
+  const targetReached = totalWeight >= effectivePayload * TARGET_TOLERANCE;
   
   return {
     seed: manifestSeed,
@@ -211,6 +255,13 @@ export const generateCargoLoad = ({
     cgRange: config.cgRange,
     cgTarget: config.cgTarget,
     payloadUtilization: Math.round((totalWeight / config.maxPayload) * 100),
+    targetWeight: Math.round(effectivePayload),
+    /** false when the positions were full before the target weight: a volume limited ("cubed out") load */
+    targetReached,
+    volumeCapacity: Math.round(capacityVolume * 10) / 10,
+    volumeUsed: Math.round(volumeUsed * 10) / 10,
+    volumeUtilization: capacityVolume > 0 ? Math.round((volumeUsed / capacityVolume) * 100) : 0,
+    averageDensity: volumeUsed > 0 ? Math.round(totalWeight / volumeUsed) : 0,
     aircraftMaxPayload: config.maxPayload,
     remarks,
     specialCargo,
@@ -228,8 +279,26 @@ interface Shipment {
   awb: string;
   /** dangerous goods this shipment carries (the commodity itself, dry ice, or lithium batteries) */
   dg: DgEntry | null;
+  /** kg per m3 this commodity packs to */
+  density: number;
   /** ULDs still to be filled with this shipment */
   remaining: number;
+}
+
+interface Slot {
+  sectionKey: string;
+  position: string;
+  uldType: string;
+  /** usable m3 */
+  volume: number;
+}
+
+interface Candidate {
+  slot: Slot;
+  shipment: Shipment;
+  density: number;
+  /** what the volume would weigh, before the weight target is applied */
+  weight: number;
 }
 
 /** The most ULDs one shipment of this category tends to fill. Parcels and parts for a plant run big, medicine and DG small. */

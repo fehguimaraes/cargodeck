@@ -25,7 +25,7 @@ export const CARGO_CATEGORIES = {
       "Hardware and tools",
       "Packaging materials"
     ],
-    weightRange: { min: 0.4, max: 0.95 } // Multiplier of max ULD weight
+    density: { min: 130, max: 220 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   pharmaceuticals: {
     name: "Pharmaceuticals",
@@ -48,7 +48,7 @@ export const CARGO_CATEGORIES = {
       "Medical biologics",
       "Specialty pharmaceuticals"
     ],
-    weightRange: { min: 0.3, max: 0.7 }
+    density: { min: 100, max: 180 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   seafood: {
     name: "Seafood & Perishables",
@@ -71,7 +71,7 @@ export const CARGO_CATEGORIES = {
       "Fresh fish fillets",
       "Frozen seafood mix"
     ],
-    weightRange: { min: 0.5, max: 0.85 }
+    density: { min: 280, max: 450 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   electronics: {
     name: "Electronics",
@@ -93,7 +93,7 @@ export const CARGO_CATEGORIES = {
       "Industrial sensors",
       "Communication equipment"
     ],
-    weightRange: { min: 0.3, max: 0.75 }
+    density: { min: 120, max: 200 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   industrial_machinery: {
     name: "Industrial Machinery",
@@ -114,7 +114,7 @@ export const CARGO_CATEGORIES = {
       "Industrial robotics",
       "Mining equipment parts"
     ],
-    weightRange: { min: 0.7, max: 0.98 }
+    density: { min: 250, max: 450 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   automotive: {
     name: "Automotive Parts",
@@ -135,7 +135,7 @@ export const CARGO_CATEGORIES = {
       "Exhaust systems",
       "Wheel assemblies"
     ],
-    weightRange: { min: 0.5, max: 0.9 }
+    density: { min: 200, max: 350 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   textiles: {
     name: "Textiles & Garments",
@@ -156,7 +156,7 @@ export const CARGO_CATEGORIES = {
       "Footwear shipment",
       "Accessories and bags"
     ],
-    weightRange: { min: 0.2, max: 0.6 }
+    density: { min: 80, max: 150 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   dangerous_goods: {
     name: "Dangerous Goods",
@@ -178,7 +178,7 @@ export const CARGO_CATEGORIES = {
       "Cosmetic products (flammable)",
       "Batteries (wet)"
     ],
-    weightRange: { min: 0.3, max: 0.7 }
+    density: { min: 150, max: 300 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   live_animals: {
     name: "Live Animals",
@@ -201,7 +201,7 @@ export const CARGO_CATEGORIES = {
       "Aquarium specimens",
       "Breeding poultry"
     ],
-    weightRange: { min: 0.2, max: 0.5 }
+    density: { min: 70, max: 160 } // kg per m3 of ULD volume as loaded, packing and voids included
   },
   ecommerce: {
     name: "E-Commerce",
@@ -222,7 +222,7 @@ export const CARGO_CATEGORIES = {
       "Small packet post",
       "Express documents"
     ],
-    weightRange: { min: 0.3, max: 0.8 }
+    density: { min: 90, max: 150 } // kg per m3 of ULD volume as loaded, packing and voids included
   }
 };
 
@@ -242,13 +242,4 @@ export const getRandomDescription = (category, usedDescriptions: string[] = [], 
   const pool = allowed.length > 0 ? allowed : cat.descriptions;
   const fresh = pool.filter(d => !usedDescriptions.includes(d));
   return rng.pick<string>(fresh.length > 0 ? fresh : pool);
-};
-
-export const getRandomWeight = (category, maxWeight, rng: Rng = mathRng) => {
-  const cat = CARGO_CATEGORIES[category];
-  if (!cat) return maxWeight * 0.7;
-  
-  const { min, max } = cat.weightRange;
-  const multiplier = min + (rng.next() * (max - min));
-  return Math.round(maxWeight * multiplier);
 };

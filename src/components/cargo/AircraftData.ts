@@ -472,21 +472,24 @@ export const AIRCRAFT_CONFIGS = {
   }
 };
 
+// `volume` is the usable cargo volume in m3 (what fits inside the contour, not the bounding box).
+// These are round numbers meant for review, not manufacturer figures. A bulk position has no
+// fixed size: the generator scales it to the hold's weight limit (see uldVolume).
 export const ULD_TYPES = {
-  PMC: { name: "PMC Pallet", tare: 110, maxGross: 6800, dimensions: "318x244x244 cm" },
-  PAG: { name: "PAG Pallet", tare: 95, maxGross: 6800, dimensions: "318x224x244 cm" },
-  PLA: { name: "PLA Pallet", tare: 120, maxGross: 6800, dimensions: "318x244x305 cm" },
-  PGA: { name: "PGA Pallet", tare: 140, maxGross: 6800, dimensions: "606x244x244 cm" },
-  AMJ: { name: "AMJ Container", tare: 150, maxGross: 6033, dimensions: "318x244x244 cm" },
-  DQF: { name: "DQF Container", tare: 85, maxGross: 1588, dimensions: "153x156x163 cm" },
-  LD3: { name: "LD3 Container", tare: 70, maxGross: 1588, dimensions: "153x156x163 cm" },
-  LD7: { name: "LD7 Container", tare: 100, maxGross: 3175, dimensions: "318x156x163 cm" },
-  LD1: { name: "LD1 Container", tare: 70, maxGross: 1588, dimensions: "228x156x163 cm" },
-  LD2: { name: "LD2 Container", tare: 55, maxGross: 1225, dimensions: "119x156x163 cm" },
-  AKE: { name: "AKE Container (LD3 equiv)", tare: 75, maxGross: 1588, dimensions: "153x156x163 cm" },
-  AKH: { name: "AKH Container (LD3 half)", tare: 55, maxGross: 1134, dimensions: "153x156x114 cm" },
-  AAA: { name: "AAA Container (LD1 equiv)", tare: 75, maxGross: 1588, dimensions: "228x156x163 cm" },
-  BULK: { name: "Bulk/Loose", tare: 0, maxGross: 99999, dimensions: "Variable" }
+  PMC: { name: "PMC Pallet", tare: 110, maxGross: 6800, volume: 16.0, dimensions: "318x244x244 cm" },
+  PAG: { name: "PAG Pallet", tare: 95, maxGross: 6800, volume: 15.0, dimensions: "318x224x244 cm" },
+  PLA: { name: "PLA Pallet", tare: 120, maxGross: 6800, volume: 18.0, dimensions: "318x244x305 cm" },
+  PGA: { name: "PGA Pallet", tare: 140, maxGross: 6800, volume: 32.0, dimensions: "606x244x244 cm" },
+  AMJ: { name: "AMJ Container", tare: 150, maxGross: 6033, volume: 17.0, dimensions: "318x244x244 cm" },
+  DQF: { name: "DQF Container", tare: 85, maxGross: 1588, volume: 3.9, dimensions: "153x156x163 cm" },
+  LD3: { name: "LD3 Container", tare: 70, maxGross: 1588, volume: 4.3, dimensions: "153x156x163 cm" },
+  LD7: { name: "LD7 Container", tare: 100, maxGross: 3175, volume: 7.0, dimensions: "318x156x163 cm" },
+  LD1: { name: "LD1 Container", tare: 70, maxGross: 1588, volume: 4.9, dimensions: "228x156x163 cm" },
+  LD2: { name: "LD2 Container", tare: 55, maxGross: 1225, volume: 3.4, dimensions: "119x156x163 cm" },
+  AKE: { name: "AKE Container (LD3 equiv)", tare: 75, maxGross: 1588, volume: 4.3, dimensions: "153x156x163 cm" },
+  AKH: { name: "AKH Container (LD3 half)", tare: 55, maxGross: 1134, volume: 3.0, dimensions: "153x156x114 cm" },
+  AAA: { name: "AAA Container (LD1 equiv)", tare: 75, maxGross: 1588, volume: 4.9, dimensions: "228x156x163 cm" },
+  BULK: { name: "Bulk/Loose", tare: 0, maxGross: 99999, volume: 12.0, dimensions: "Variable" }
 };
 
 export const getAircraftConfig = (icaoCode) => {
@@ -502,4 +505,13 @@ export const convertWeight = (weight, fromUnit, toUnit) => {
 
 export const formatWeight = (weight, unit) => {
   return `${Math.round(weight).toLocaleString()} ${unit}`;
+};
+
+/** Usable volume in m3 of one position. A bulk position is sized from its section's weight limit. */
+export const uldVolume = (uldType: string, section?: { maxWeight?: number }): number => {
+  if (uldType === 'BULK') {
+    const sized = (section?.maxWeight ?? 4000) * 0.003;
+    return Math.round(Math.min(18, Math.max(4, sized)) * 10) / 10;
+  }
+  return ULD_TYPES[uldType]?.volume ?? 4.3;
 };
