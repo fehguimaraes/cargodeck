@@ -123,12 +123,17 @@ describe('resolveAircraft', () => {
     expect(resolveAircraft({ icaocode: 'B77L', base_type: 'B77F' })).toMatchObject({ type: 'B77F', supported: true });
   });
 
-  it('uses the ICAO code directly when CargoDeck knows it', () => {
-    expect(resolveAircraft({ icaocode: 'B748' })).toMatchObject({ type: 'B748', supported: true });
+  it('uses the ICAO code directly when CargoDeck offers it', () => {
+    expect(resolveAircraft({ icaocode: 'B77F' })).toMatchObject({ type: 'B77F', supported: true });
   });
 
   it('falls back to the base type', () => {
-    expect(resolveAircraft({ icaocode: 'XXXX', base_type: 'A333' })).toMatchObject({ type: 'A333', supported: true });
+    expect(resolveAircraft({ icaocode: 'XXXX', base_type: 'B77F' })).toMatchObject({ type: 'B77F', supported: true });
+  });
+
+  it('treats an aircraft that is in the code but not listed as unsupported', () => {
+    expect(resolveAircraft({ icaocode: 'B748' })).toEqual({ type: 'B77F', supported: false, requested: 'B748' });
+    expect(resolveAircraft({ icaocode: 'XXXX', base_type: 'A333' }).supported).toBe(false);
   });
 
   it('reports an unknown aircraft instead of silently treating it as supported', () => {

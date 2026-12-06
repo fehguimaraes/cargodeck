@@ -15,7 +15,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
         <div className="flex justify-between items-start">
           <div>
             <h1 className="text-2xl font-bold">CARGO MANIFEST</h1>
-            <p className="text-xs mt-1">FREIGHT DISPATCH - SIMULATION DOCUMENT</p>
+            <p className="text-xs mt-1">CARGODECK - SIMULATION DOCUMENT</p>
           </div>
           <div className="text-right">
             <p className="font-bold">{manifestNumber}</p>
@@ -192,7 +192,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
           </div>
           <div className="text-right">
             <p>Generated: {currentDate}</p>
-            <p>Freight Dispatch v1.0</p>
+            <p>CargoDeck</p>
           </div>
         </div>
       </div>

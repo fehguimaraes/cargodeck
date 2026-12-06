@@ -1,9 +1,22 @@
 // Aircraft-specific cargo configurations
 // All weights in KG, convert as needed
+//
+// SCOPE: CargoDeck is built around the Boeing 777F. Only aircraft with `listed: true` show up in
+// the app (the manual entry list, and what an OFP is accepted as); the others are kept in the code
+// but hidden, so that nothing in the code assumes a single aircraft and they can come back later.
+//
+// WHERE THE DATA COMES FROM (none of it is from a weight-and-balance manual):
+//  - 777F: the position layout (27 main deck positions, lower hold rows 11/12/13/21/22/23 and
+//    31/32/41/42) follows a layout reference found by the author. Section weight limits, ULD
+//    volumes, tares and gross limits are rounded figures, and CG is a simplified model.
+//  - every other aircraft: positions, limits and sections are approximations from the original
+//    project and have not been checked against anything. Their main decks still use the old
+//    numbered rows (1L, 1R, ...), which are known not to match the real aircraft.
 
 export const AIRCRAFT_CONFIGS = {
   "B77F": {
     name: "Boeing 777F",
+    listed: true,
     maxPayload: 102000,
     sections: {
       mainDeck: {
@@ -42,6 +55,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B748": {
     name: "Boeing 747-8F",
+    listed: false,
     maxPayload: 134000,
     sections: {
       mainDeck: {
@@ -80,6 +94,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B744": {
     name: "Boeing 747-400F",
+    listed: false,
     maxPayload: 124000,
     sections: {
       mainDeck: {
@@ -118,6 +133,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B742": {
     name: "Boeing 747-200F",
+    listed: false,
     maxPayload: 110000,
     sections: {
       mainDeck: {
@@ -156,6 +172,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "A333": {
     name: "Airbus A330-300F",
+    listed: false,
     maxPayload: 70000,
     sections: {
       mainDeck: {
@@ -194,6 +211,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "MD11": {
     name: "McDonnell Douglas MD-11F",
+    listed: false,
     maxPayload: 91000,
     sections: {
       mainDeck: {
@@ -232,6 +250,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B763": {
     name: "Boeing 767-300F",
+    listed: false,
     maxPayload: 54000,
     sections: {
       mainDeck: {
@@ -270,6 +289,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B752": {
     name: "Boeing 757-200F",
+    listed: false,
     maxPayload: 39000,
     sections: {
       mainDeck: {
@@ -308,6 +328,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "B722": {
     name: "Boeing 727-200F",
+    listed: false,
     maxPayload: 27000,
     sections: {
       mainDeck: {
@@ -346,6 +367,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "A306": {
     name: "Airbus A300-600F",
+    listed: false,
     maxPayload: 51000,
     sections: {
       mainDeck: {
@@ -384,6 +406,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "A332": {
     name: "Airbus A330-200F",
+    listed: false,
     maxPayload: 65000,
     sections: {
       mainDeck: {
@@ -422,6 +445,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "E190": {
     name: "Embraer E190F",
+    listed: false,
     maxPayload: 13500,
     sections: {
       mainDeck: {
@@ -460,6 +484,7 @@ export const AIRCRAFT_CONFIGS = {
   },
   "E195": {
     name: "Embraer E195LRF",
+    listed: false,
     maxPayload: 15000,
     sections: {
       mainDeck: {
@@ -555,3 +580,10 @@ export const uldVolume = (uldType: string, section?: { maxWeight?: number }): nu
   }
   return ULD_TYPES[uldType]?.volume ?? 4.3;
 };
+
+
+/** Aircraft the app offers (see the note at the top of the file). */
+export const isListed = (code: string): boolean => AIRCRAFT_CONFIGS[code]?.listed === true;
+
+export const listedAircraft = () =>
+  Object.entries(AIRCRAFT_CONFIGS).filter(([, config]) => config.listed === true);

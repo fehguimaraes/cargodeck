@@ -1,7 +1,7 @@
 // Turns a SimBrief OFP (the JSON from xml.fetcher.php) into the flight data CargoDeck works with.
 
 import { fullFlightNumber } from './FlightFormat';
-import { AIRCRAFT_CONFIGS, convertWeight } from './AircraftData';
+import { AIRCRAFT_CONFIGS, isListed, convertWeight } from './AircraftData';
 import { aircraftPlan, deriveCeiling } from './PayloadPlanner';
 import type { WeightUnit } from './PayloadPlanner';
 
@@ -16,13 +16,13 @@ const FALLBACK_AIRCRAFT = 'B77F';
 
 /**
  * Which CargoDeck aircraft an OFP's airframe is. Tries SimBrief's ICAO code, then its alias table,
- * then the profile's base type. An aircraft CargoDeck does not know is reported as unsupported and
+ * then the profile's base type. An aircraft CargoDeck does not offer (unknown, or kept hidden) is reported as unsupported and
  * loaded with the fallback layout, instead of being silently treated as a 777F.
  */
 export const resolveAircraft = (aircraft) => {
   const requested = aircraft?.icaocode || aircraft?.base_type || '';
   const candidates = [aircraft?.icaocode, ICAO_ALIASES[aircraft?.icaocode], aircraft?.base_type, ICAO_ALIASES[aircraft?.base_type]];
-  const key = candidates.find(code => code && AIRCRAFT_CONFIGS[code]);
+  const key = candidates.find(code => code && isListed(code));
   return key
     ? { type: key, supported: true, requested }
     : { type: FALLBACK_AIRCRAFT, supported: false, requested };

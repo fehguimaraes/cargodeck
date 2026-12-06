@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PenLine, Plane } from 'lucide-react';
-import { AIRCRAFT_CONFIGS, convertWeight, formatWeight } from './AircraftData';
+import { AIRCRAFT_CONFIGS, listedAircraft, convertWeight, formatWeight } from './AircraftData';
 import { aircraftPlan } from './PayloadPlanner';
 
 export default function ManualFlightEntry({ onSubmit }) {
@@ -105,7 +105,7 @@ export default function ManualFlightEntry({ onSubmit }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-slate-800 border-slate-700">
-                {Object.entries(AIRCRAFT_CONFIGS).map(([code, config]) => (
+                {listedAircraft().map(([code, config]) => (
                   <SelectItem 
                     key={code} 
                     value={code}

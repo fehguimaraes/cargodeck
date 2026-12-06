@@ -229,7 +229,7 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
 
       {/* Footer */}
       <div className="border-t-2 border-black pt-3 mt-8 text-xs text-center">
-        <p className="font-bold">FREIGHT DISPATCH - SIMULATION NOTOC</p>
+        <p className="font-bold">CARGODECK - SIMULATION NOTOC</p>
         <p>This document is for flight simulation purposes only. Cargo details are simulated; any real company names are used for realism only.</p>
       </div>
     </div>

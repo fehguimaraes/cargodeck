@@ -1,3 +1,17 @@
+# CargoDeck
+
+A fork of Freight Dispatch Companion, taken towards a more realistic freight dispatch and load planning simulation, built around the **Boeing 777F**.
+
+- Live app: https://fehguimaraes.github.io/cargodeck/
+- **Scope:** only the 777F is offered in the app. The other aircraft are still in `src/components/cargo/AircraftData.ts`, marked `listed: false` and hidden, so they can come back later.
+- **Where the data comes from:** none of it is from a weight-and-balance manual. The 777F position layout follows a layout reference; limits, ULD volumes and CG are rounded or simplified figures. The dangerous goods table and the segregation matrix are approximations. Every data file says how far it can be trusted, and changing any of it means bumping `DATA_VERSION` (seeds then flag manifests made with other data).
+- **Seeds:** every manifest shows a seed (`CD<version>-XXXXXXXX`); the same seed with the same inputs gives the same manifest.
+- Simulation only: not for real operations.
+
+The rest of this file is the original project's README.
+
+---
+
 ✈️ **Freight Dispatch Companion**
 
 A web-based cargo manifest and freight dispatch companion built for flight simulation enthusiasts who want something more realistic than spreadsheets — without the overhead of a full airline management sim.

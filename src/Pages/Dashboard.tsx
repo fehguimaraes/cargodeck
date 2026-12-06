@@ -205,7 +205,7 @@ export default function Dashboard() {
                 <Package className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-white">Freight Dispatch</h1>
+                <h1 className="text-xl font-bold text-white">CargoDeck</h1>
                 <p className="text-xs text-slate-400">Cargo Operations Manifest Generator</p>
               </div>
             </div>
@@ -312,12 +312,7 @@ export default function Dashboard() {
                   <h3 className="text-slate-300 font-medium">Aircraft</h3>
                   <ul className="text-slate-500 space-y-1">
                     <li>• Boeing 777F</li>
-                    <li>• Boeing 747-8F</li>
-                    <li>• Airbus A330-300F</li>
-                    <li>• MD-11F</li>
-                    <li>• Boeing 767-300F</li>
-                    <li>• and more...</li>
-                      
+                    <li className="text-xs text-slate-600">Built around this one aircraft. Other freighters may come later.</li>
                   </ul>
                 </div>
                 <div className="space-y-2">
@@ -504,7 +499,7 @@ export default function Dashboard() {
       {/* Footer */}
       <footer className="border-t border-slate-800 mt-auto py-4 bg-slate-900/50">
         <div className="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
-          Freight Dispatch is a simulation tool for flight simulation enthusiasts. 
+          CargoDeck is a simulation tool for flight simulation enthusiasts. 
           Not affiliated with any real airlines, cargo operators, or logistics companies.
         </div>
       </footer>
