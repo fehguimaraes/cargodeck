@@ -10,6 +10,7 @@ import {
 import { formatWeight, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES } from './CargoCategories';
 import { partLabel } from './ShipmentInfo';
+import DgLines from './DgLines';
 
 export default function ULDList({ ulds, displayUnit = 'KG', groupBySection = true }) {
   const [expandedUlds, setExpandedUlds] = useState(new Set());
@@ -167,14 +168,9 @@ function ULDItem({ uld, displayUnit, isExpanded, onToggle }) {
             </div>
           )}
           
-          {/* Hazmat Warning */}
-          {uld.hazmat && (
-            <div className="bg-amber-900/30 border border-amber-800 rounded p-2">
-              <div className="flex items-center gap-2 text-xs text-amber-400">
-                <AlertTriangle className="w-3 h-3" />
-                DANGEROUS GOODS - NOTOC REQUIRED
-              </div>
-            </div>
+          {/* Dangerous goods */}
+          {uld.dg_items?.length > 0 ? <DgLines lines={uld.dg_items} /> : uld.hazmat && (
+            <div className="bg-amber-900/30 border border-amber-800 rounded p-2 text-xs text-amber-400">DANGEROUS GOODS - NOTOC REQUIRED</div>
           )}
         </div>
       </CollapsibleContent>

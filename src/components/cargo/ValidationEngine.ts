@@ -1,6 +1,8 @@
 // Cargo validation and constraint engine
 
 import { areUldsAdjacent } from './Adjacency';
+import { segregationConflict, SEGREGATION_NOTE } from './DangerousGoods';
+import type { DgLine } from './DangerousGoods';
 
 export const VALIDATION_LEVELS = {
   INFO: 'info',
@@ -64,6 +66,50 @@ const RULES = {
         };
       }
       return { failed: false };
+    }
+  },
+  dgSegregation: {
+    id: 'dgSegregation',
+    name: 'DG Segregation',
+    description: `Dangerous goods whose hazard labels must be kept apart (for example a flammable liquid and an oxidizer) in the same ULD or in adjacent positions. ${SEGREGATION_NOTE}`,
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds, context) => {
+      const withDg = ulds
+        .map(u => ({ uld: u, lines: (u.dg_items || []).filter((l: DgLine) => l.notoc) as DgLine[] }))
+        .filter(x => x.lines.length > 0);
+      if (withDg.length === 0) return { failed: false };
+
+      const conflicts: Array<{ a: string; b: string; reason: string }> = [];
+      for (let i = 0; i < withDg.length; i++) {
+        // inside one ULD
+        const own = withDg[i].lines;
+        for (let x = 0; x < own.length; x++) {
+          for (let y = x + 1; y < own.length; y++) {
+            const reason = segregationConflict(own[x], own[y]);
+            if (reason) conflicts.push({ a: withDg[i].uld.uld_id, b: withDg[i].uld.uld_id, reason: `${reason}, in the same ULD` });
+          }
+        }
+        // between ULDs: only when they sit next to each other (needs the aircraft's layout)
+        if (!context?.aircraftConfig) continue;
+        for (let j = i + 1; j < withDg.length; j++) {
+          if (!areUldsAdjacent(context.aircraftConfig, withDg[i].uld, withDg[j].uld)) continue;
+          for (const la of withDg[i].lines) {
+            for (const lb of withDg[j].lines) {
+              const reason = segregationConflict(la, lb);
+              if (reason) conflicts.push({ a: withDg[i].uld.uld_id, b: withDg[j].uld.uld_id, reason: `${reason}, in adjacent positions` });
+            }
+          }
+        }
+      }
+
+      if (conflicts.length === 0) return { failed: false };
+      return {
+        failed: true,
+        message: conflicts.map(c => `${c.a === c.b ? c.a : `${c.a} / ${c.b}`}: ${c.reason}`).join('; '),
+        affectedUlds: conflicts.flatMap(c => [c.a, c.b])
+      };
     }
   },
   coldChainProximity: {

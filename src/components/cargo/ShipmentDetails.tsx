@@ -9,6 +9,7 @@ import {
 import { formatWeight, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES } from './CargoCategories';
 import { partLabel } from './ShipmentInfo';
+import DgLines from './DgLines';
 
 export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
   if (!uld) return null;
@@ -112,7 +113,7 @@ export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
         </div>
 
         {/* Special Handling */}
-        {(uld.temp_controlled || uld.hazmat || uld.lithium_battery) && (
+        {(uld.temp_controlled || uld.hazmat || uld.lithium_battery || uld.dg_items?.length > 0) && (
           <div className="space-y-2">
             {uld.temp_controlled && (
               <div className="bg-cyan-900/30 border border-cyan-800 rounded-lg p-4">
@@ -127,13 +128,8 @@ export default function ShipmentDetails({ uld, displayUnit = 'KG' }) {
               </div>
             )}
             
-            {uld.hazmat && (
-              <div className="bg-amber-900/30 border border-amber-800 rounded-lg p-4">
-                <div className="flex items-center gap-2 text-amber-400">
-                  <AlertTriangle className="w-4 h-4" />
-                  <span className="text-sm font-medium">Dangerous Goods - NOTOC Required</span>
-                </div>
-              </div>
+            {uld.dg_items?.length > 0 ? <DgLines lines={uld.dg_items} /> : uld.hazmat && (
+              <div className="bg-amber-900/30 border border-amber-800 rounded-lg p-4 text-sm text-amber-400">Dangerous Goods - NOTOC Required</div>
             )}
           </div>
         )}

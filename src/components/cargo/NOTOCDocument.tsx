@@ -1,11 +1,20 @@
 import React from 'react';
 import { formatWeight, convertWeight } from './AircraftData';
 import { format } from 'date-fns';
+import { buildNotocItems, SEGREGATION_NOTE } from './DangerousGoods';
 
 export default function NOTOCDocument({ flightData, cargoData, manifestNumber, displayUnit = 'KG' }) {
   if (!flightData || !cargoData || !cargoData.notocRequired) return null;
 
   const currentDate = format(new Date(), 'dd MMM yyyy HH:mm');
+
+  // Read from the ULDs as they are now, so a ULD that was moved shows its new position.
+  // Manifests saved before dangerous goods had real data only have the old flat list.
+  const live = buildNotocItems(cargoData.ulds || []);
+  const items = live.length > 0 ? live : (cargoData.notocItems || []);
+  const legacy = live.length === 0 && items.length > 0;
+  const animals = (cargoData.ulds || []).filter(u => u.category === 'live_animals');
+  const notes = [...new Set(live.filter(i => i.note).map(i => `${i.un_number}: ${i.note}`))];
 
   return (
     <div className="bg-white text-black p-8 font-mono text-sm min-h-[600px]" id="notoc-document">
@@ -52,48 +61,93 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
       </div>
 
       {/* DG Items Table */}
-      <div className="border border-black mb-4">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="bg-gray-200 border-b border-black">
-              <th className="p-2 text-left border-r border-black">ULD/POS</th>
-              <th className="p-2 text-left border-r border-black">PROPER SHIPPING NAME</th>
-              <th className="p-2 text-left border-r border-black">UN NO.</th>
-              <th className="p-2 text-left border-r border-black">CLASS</th>
-              <th className="p-2 text-left border-r border-black">PG</th>
-              <th className="p-2 text-left border-r border-black">QTY</th>
-              <th className="p-2 text-left">NET WT</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cargoData.notocItems.map((item, index) => (
-              <tr key={index} className="border-b border-gray-300">
-                <td className="p-2 border-r border-gray-300 font-bold">
-                  {item.uld_id}<br/>
-                  <span className="font-normal text-gray-600">{item.position}</span>
-                </td>
-                <td className="p-2 border-r border-gray-300">{item.proper_shipping_name}</td>
-                <td className="p-2 border-r border-gray-300 font-bold">{item.un_number}</td>
-                <td className="p-2 border-r border-gray-300">{item.class}</td>
-                <td className="p-2 border-r border-gray-300">{item.packing_group}</td>
-                <td className="p-2 border-r border-gray-300">{item.quantity}</td>
-                <td className="p-2">{item.net_weight}</td>
+      {items.length > 0 && (
+        <div className="border border-black mb-4">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-gray-200 border-b border-black">
+                <th className="p-2 text-left border-r border-black">ULD/POS</th>
+                {!legacy && <th className="p-2 text-left border-r border-black">AWB</th>}
+                <th className="p-2 text-left border-r border-black">PROPER SHIPPING NAME</th>
+                <th className="p-2 text-left border-r border-black">CLASS</th>
+                <th className="p-2 text-left border-r border-black">UN NO.</th>
+                <th className="p-2 text-left border-r border-black">PG</th>
+                <th className="p-2 text-left border-r border-black">PKGS × NET/PKG</th>
+                {!legacy && <th className="p-2 text-left border-r border-black">PI</th>}
+                {!legacy && <th className="p-2 text-left border-r border-black">CAO</th>}
+                {!legacy && <th className="p-2 text-left border-r border-black">ERG</th>}
+                <th className="p-2 text-left">TOTAL NET</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {items.map((item, index) => (
+                <tr key={index} className="border-b border-gray-300 align-top">
+                  <td className="p-2 border-r border-gray-300 font-bold">
+                    {item.uld_id}<br/>
+                    <span className="font-normal text-gray-600">{item.position}</span>
+                  </td>
+                  {!legacy && <td className="p-2 border-r border-gray-300 font-mono">{item.awb_number}</td>}
+                  <td className="p-2 border-r border-gray-300">{item.proper_shipping_name}</td>
+                  <td className="p-2 border-r border-gray-300">{item.class}{item.subsidiary_risk ? ` (${item.subsidiary_risk})` : ''}</td>
+                  <td className="p-2 border-r border-gray-300 font-bold">{item.un_number}</td>
+                  <td className="p-2 border-r border-gray-300">{item.packing_group || '-'}</td>
+                  <td className="p-2 border-r border-gray-300">{item.quantity}</td>
+                  {!legacy && <td className="p-2 border-r border-gray-300">{item.packing_instruction}</td>}
+                  {!legacy && <td className="p-2 border-r border-gray-300 font-bold">{item.cao ? 'CAO' : '-'}</td>}
+                  {!legacy && <td className="p-2 border-r border-gray-300">{item.erg}</td>}
+                  <td className="p-2">{item.net_weight}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {notes.length > 0 && (
+        <div className="border border-black p-3 mb-4 text-xs">
+          <h2 className="font-bold mb-1 border-b border-black pb-1">NOTES</h2>
+          <ul className="space-y-1">
+            {notes.map(note => <li key={note}>• {note}</li>)}
+          </ul>
+        </div>
+      )}
 
       {/* Handling Instructions */}
       <div className="border border-black p-3 mb-4">
         <h2 className="font-bold mb-2 border-b border-black pb-1">HANDLING INSTRUCTIONS</h2>
         <ul className="text-xs space-y-1">
+          <li>• CAO: package bears the Cargo Aircraft Only label; loaded where it can be seen and reached</li>
           <li>• All dangerous goods properly packaged, marked, and labeled per IATA DGR</li>
-          <li>• Segregation requirements verified</li>
-          <li>• Emergency response information available in cockpit</li>
+          <li>• Segregation checked between all lines above (simulation: {SEGREGATION_NOTE})</li>
+          <li>• Emergency response information available in cockpit (ERG = emergency response drill code)</li>
           <li>• Cargo area fire suppression system operational</li>
         </ul>
       </div>
+
+      {/* Other special loads */}
+      {animals.length > 0 && (
+        <div className="border border-black p-3 mb-4 bg-green-50">
+          <h2 className="font-bold mb-2 border-b border-black pb-1">OTHER SPECIAL LOAD - LIVE ANIMALS (AVI)</h2>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-black">
+                <th className="text-left p-1">ULD/POS</th>
+                <th className="text-left p-1">AWB</th>
+                <th className="text-left p-1">DESCRIPTION</th>
+              </tr>
+            </thead>
+            <tbody>
+              {animals.map((u, index) => (
+                <tr key={index} className="border-b border-gray-300">
+                  <td className="p-1 font-bold">{u.uld_id} <span className="font-normal text-gray-600">{u.position}</span></td>
+                  <td className="p-1 font-mono">{u.awb_number}</td>
+                  <td className="p-1">{u.cargo_description}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Temperature Controlled Items */}
       {cargoData.specialCargo && cargoData.specialCargo.filter(u => u.temp_controlled).length > 0 && (

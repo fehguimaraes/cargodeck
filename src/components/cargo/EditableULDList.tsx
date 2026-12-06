@@ -18,6 +18,7 @@ import { formatWeight, convertWeight } from './AircraftData';
 import ULDEditor from './ULDEditor';
 import { SPECIAL_FLAGS } from './ValidationEngine';
 import { partLabel } from './ShipmentInfo';
+import DgLines from './DgLines';
 
 const FLAG_ICONS = {
   DG: AlertTriangle,
@@ -268,8 +269,9 @@ function EditableULDItem({ uld, displayUnit, isExpanded, onToggle, onEdit, editM
             </div>
           )}
           
-          {/* Hazmat Warning with Tooltip */}
-          {uld.hazmat && (
+          {/* Dangerous goods */}
+          {uld.dg_items?.length > 0 && <DgLines lines={uld.dg_items} />}
+          {uld.hazmat && !(uld.dg_items?.length > 0) && (
             <div className="bg-amber-900/30 border border-amber-800 rounded p-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs text-amber-400">

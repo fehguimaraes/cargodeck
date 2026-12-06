@@ -5,6 +5,8 @@ import { CARGO_CATEGORIES, getRandomDescription, getRandomWeight } from './Cargo
 import { getRandomCompany, generateAWBNumber } from './CompanyData';
 import { createRng, newSeed } from './Random';
 import { resolveRoute, categoryWeight } from './RouteProfiles';
+import { pickDgEntry, makeDgLine, buildNotocItems } from './DangerousGoods';
+import type { DgEntry } from './DangerousGoods';
 import type { Rng } from './Random';
 
 export const generateCargoLoad = ({
@@ -106,6 +108,7 @@ export const generateCargoLoad = ({
           shipper,
           consignee,
           awb: generateAWBNumber(rng),
+          dg: pickDgEntry(category, description, rng),
           remaining: shipmentSize(category, rng)
         };
       }
@@ -120,6 +123,9 @@ export const generateCargoLoad = ({
 
       if (actualWeight < 100) continue; // Skip very small loads
       shipment.remaining--;
+
+      const dgItems = shipment.dg ? [makeDgLine(shipment.dg, category, actualWeight, rng)] : [];
+      const hazmat = dgItems.some(line => line.notoc);
 
       // Generate ULD ID
       const uldId = generateUldId(uldType, uldCounter++, rng);
@@ -148,9 +154,10 @@ export const generateCargoLoad = ({
         temp_controlled: catData.tempControlled,
         temp_requirement: catData.tempRange || null,
         temp_advisory: catData.tempAdvisory || null,
-        hazmat: catData.hazmat,
-        notoc_required: catData.notocRequired,
-        lithium_battery: catData.lithiumBattery || false
+        dg_items: dgItems,
+        hazmat,
+        notoc_required: hazmat || category === 'live_animals',
+        lithium_battery: dgItems.some(line => line.lithium)
       };
       
       ulds.push(uld);
@@ -188,7 +195,7 @@ export const generateCargoLoad = ({
   // Identify special cargo
   const specialCargo = ulds.filter(u => u.temp_controlled || u.hazmat || u.notoc_required || u.lithium_battery);
   const notocRequired = ulds.some(u => u.notoc_required || u.hazmat);
-  const notocItems = generateNotocItems(ulds.filter(u => u.notoc_required || u.hazmat), rng);
+  const notocItems = buildNotocItems(ulds);
   
   return {
     seed: manifestSeed,
@@ -219,6 +226,8 @@ interface Shipment {
   shipper: { name: string; city: string; country: string; type: string };
   consignee: { name: string; city: string; country: string; type: string };
   awb: string;
+  /** dangerous goods this shipment carries (the commodity itself, dry ice, or lithium batteries) */
+  dg: DgEntry | null;
   /** ULDs still to be filled with this shipment */
   remaining: number;
 }
@@ -278,11 +287,20 @@ const generateDispatcherRemarks = (ulds, config, unit) => {
   }
   
   if (hazmat.length > 0) {
-    remarks.push(`DGR: ${hazmat.length} ULD(s) contain dangerous goods. NOTOC required. Verify DG documentation and labeling.`);
+    const lines = hazmat.flatMap(u => (u.dg_items || []).filter(l => l.notoc));
+    const cao = lines.filter(l => l.cao).length;
+    remarks.push(`DGR: ${hazmat.length} ULD(s), ${lines.length} DG line(s)${cao > 0 ? `, ${cao} CAO` : ''}. NOTOC required. Verify DG documentation, labeling and segregation.`);
   }
-  
+
+  const dryIce = ulds.filter(u => (u.dg_items || []).some(l => l.un === 'UN1845'));
+  if (dryIce.length > 0) {
+    const kg = dryIce.reduce((sum, u) => sum + u.dg_items.filter(l => l.un === 'UN1845').reduce((s2, l) => s2 + l.totalNet, 0), 0);
+    remarks.push(`DRY ICE (UN1845): ${dryIce.length} ULD(s), ${kg} kg in total. Ventilation required; keep away from live animals.`);
+  }
+
   if (lithium.length > 0) {
-    remarks.push(`LITHIUM BATTERIES: ${lithium.length} ULD(s) may contain lithium batteries. Verify Section II compliance.`);
+    const sectionII = lithium.filter(u => !u.hazmat).length;
+    remarks.push(`LITHIUM BATTERIES: ${lithium.length} ULD(s)${sectionII > 0 ? `, ${sectionII} under Section II (not on the NOTOC)` : ''}. Verify battery marking and state of charge.`);
   }
   
   const heavyUlds = ulds.filter(u => u.weight > 5000);
@@ -295,19 +313,6 @@ const generateDispatcherRemarks = (ulds, config, unit) => {
   }
   
   return remarks;
-};
-
-const generateNotocItems = (hazmatUlds, rng: Rng) => {
-  return hazmatUlds.map(uld => ({
-    uld_id: uld.uld_id,
-    position: uld.position,
-    proper_shipping_name: uld.cargo_description,
-    un_number: `UN${1000 + rng.int(9000)}`,
-    class: rng.pick(['3', '8', '9']),
-    packing_group: rng.pick(['I', 'II', 'III']),
-    quantity: `${1 + rng.int(50)} packages`,
-    net_weight: `${Math.round(uld.weight * 0.3)} KG`
-  }));
 };
 
 /** The serial comes from the seed, so the same manifest keeps the same number (the date is today's). */
