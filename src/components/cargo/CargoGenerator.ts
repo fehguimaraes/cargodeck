@@ -5,6 +5,7 @@ import { CARGO_CATEGORIES, getRandomDescription } from './CargoCategories';
 import { FILL, PIECE_JITTER, requiredDensity, densityFit, sampleDensity } from './Density';
 import { getRandomCompany, generateAWBNumber } from './CompanyData';
 import { createRng, newSeed } from './Random';
+import { sectionRows, positionRow } from './Adjacency';
 import { resolveRoute, categoryWeight } from './RouteProfiles';
 import { pickDgEntry, makeDgLine, buildNotocItems } from './DangerousGoods';
 import { usesActiveUnit, bulkAllowed, activeUnitFor, COMMODITY_TEMPERATURE } from './Refrigeration';
@@ -13,6 +14,8 @@ import type { Rng } from './Random';
 
 /** A load within this share of the target counts as having reached it. */
 export const TARGET_TOLERANCE = 0.97;
+/** how often a lower hold row that could take either is given a pallet rather than two containers */
+const PALLET_ROW_CHANCE = 0.4;
 const MAX_RETRIES = 4;
 const RETRY_BOOST = 1.12;
 
@@ -68,13 +71,39 @@ export const generateCargoLoad = ({
   // Lay out every free position first: which ULD type goes where, and how much room that is.
   const sectionOrder = ['mainDeck', 'forwardHold', 'aftHold', 'bulk'];
   const slots: Slot[] = [];
+  const free = (sectionKey: string, position: string) => !occupied.has(`${sectionKey}:${position}`);
+  const randomTypes = (section) => section.uldTypes.filter((t: string) => !ULD_TYPES[t].active);
   for (const sectionKey of sectionOrder) {
     const section = config.sections[sectionKey];
     if (!section) continue;
-    // shuffled, so shipments are not always side by side
-    for (const position of rng.shuffle<string>(section.positions.filter(p => !occupied.has(`${sectionKey}:${p}`)))) {
-      const uldType = rng.pick<string>(section.uldTypes.filter((t: string) => !ULD_TYPES[t].active));
-      slots.push({ sectionKey, position, uldType, volume: uldVolume(uldType, section) });
+
+    if (!section.rowLayout) {
+      // shuffled, so shipments are not always side by side
+      for (const position of rng.shuffle<string>(section.positions.filter((p: string) => free(sectionKey, p)))) {
+        const uldType = rng.pick<string>(randomTypes(section));
+        slots.push({ sectionKey, position, uldType, volume: uldVolume(uldType, section) });
+      }
+      continue;
+    }
+
+    // A lower hold row takes one pallet (11P) or two containers (11L and 11R), depending on what goes in it
+    const palletTypes: string[] = randomTypes(section).filter((t: string) => ULD_TYPES[t].kind === 'pallet');
+    const containerTypes: string[] = randomTypes(section).filter((t: string) => ULD_TYPES[t].kind === 'container');
+    for (const row of rng.shuffle<string>(sectionRows(section))) {
+      const taken = ['P', 'L', 'R'].filter(side => !free(sectionKey, `${row}${side}`)).length > 0;
+      const sides = ['L', 'R'].filter(side => free(sectionKey, `${row}${side}`) && free(sectionKey, `${row}P`));
+      const canPallet = palletTypes.length > 0 && !taken;
+      const canPair = containerTypes.length > 0 && sides.length > 0;
+      if (!canPallet && !canPair) continue;
+      if (canPallet && (!canPair || rng.chance(PALLET_ROW_CHANCE))) {
+        const uldType = rng.pick<string>(palletTypes);
+        slots.push({ sectionKey, position: `${row}P`, uldType, volume: uldVolume(uldType, section) });
+      } else {
+        for (const side of sides) {
+          const uldType = rng.pick<string>(containerTypes);
+          slots.push({ sectionKey, position: `${row}${side}`, uldType, volume: uldVolume(uldType, section) });
+        }
+      }
     }
   }
   const capacityVolume = slots.reduce((sum, slot) => sum + slot.volume, 0);
@@ -144,7 +173,13 @@ export const generateCargoLoad = ({
 
       // frozen and active-cooled goods get a refrigerated unit of their own
       const active = shipment.active ? activeUnitFor(slot.sectionKey) : null;
-      if (active) slot = { ...slot, uldType: active, volume: ULD_TYPES[active].volume };
+      if (active) {
+        // a refrigerated container is half width: a lower hold row meant for a pallet takes it on its left side
+        const position = ULD_TYPES[active].kind === 'container' && slot.position.endsWith('P') && config.sections[slot.sectionKey].rowLayout
+          ? `${positionRow(slot.position)}L`
+          : slot.position;
+        slot = { ...slot, position, uldType: active, volume: ULD_TYPES[active].volume };
+      }
       const uldSpec = ULD_TYPES[slot.uldType];
       const section = config.sections[slot.sectionKey];
 

@@ -102,13 +102,13 @@ describe('a ULD\'s dangerous goods', () => {
   });
 
   it('become NOTOC lines at the ULD\'s current position, leaving out what the NOTOC does not list', () => {
-    const uld = { uld_id: 'PMC0001ABC', position: '5L', section_name: 'Main Deck', awb_number: '125-1', dg_items: [line('UN1263-II'), line('UN3481-II', 2000, 'electronics')] };
+    const uld = { uld_id: 'PMC0001ABC', position: 'EL', section_name: 'Main Deck', awb_number: '125-1', dg_items: [line('UN1263-II'), line('UN3481-II', 2000, 'electronics')] };
     const items = buildNotocItems([uld]);
     expect(items).toHaveLength(1); // Section II is not on the NOTOC
-    expect(items[0]).toMatchObject({ uld_id: 'PMC0001ABC', position: '5L', un_number: 'UN1263', class: '3', packing_group: 'II' });
+    expect(items[0]).toMatchObject({ uld_id: 'PMC0001ABC', position: 'EL', un_number: 'UN1263', class: '3', packing_group: 'II' });
 
-    const moved = buildNotocItems([{ ...uld, position: '9R' }]);
-    expect(moved[0].position).toBe('9R');
+    const moved = buildNotocItems([{ ...uld, position: 'JR' }]);
+    expect(moved[0].position).toBe('JR');
     expect(buildNotocItems([{ uld_id: 'X' }])).toEqual([]);
   });
 });
@@ -148,40 +148,40 @@ describe('the dgSegregation rule', () => {
   const run = (ulds, enabled = null) => validateCargoLoad(ulds, { aircraftConfig: config }, enabled).warnings.find(w => w.ruleId === 'dgSegregation');
 
   it('flags incompatible goods in adjacent ULDs', () => {
-    const w = run([uld('A', '5L', line('UN1263-II')), uld('B', '5R', line('UN1479-II'))]);
+    const w = run([uld('A', 'EL', line('UN1263-II')), uld('B', 'ER', line('UN1479-II'))]);
     expect(w).toBeDefined();
     expect(w!.affectedUlds.sort()).toEqual(['A', 'B']);
     expect(w!.message).toContain('adjacent');
     // diagonals count as neighbours too
-    expect(run([uld('A', '5L', line('UN1263-II')), uld('B', '6R', line('UN1479-II'))])).toBeDefined();
+    expect(run([uld('A', 'EL', line('UN1263-II')), uld('B', 'FR', line('UN1479-II'))])).toBeDefined();
   });
 
   it('flags incompatible goods in the same ULD', () => {
-    const w = run([uld('A', '5L', line('UN1263-II'), line('UN1479-II'))]);
+    const w = run([uld('A', 'EL', line('UN1263-II'), line('UN1479-II'))]);
     expect(w).toBeDefined();
     expect(w!.message).toContain('same ULD');
   });
 
   it('is satisfied by moving them apart', () => {
-    expect(run([uld('A', '5L', line('UN1263-II')), uld('B', '8R', line('UN1479-II'))])).toBeUndefined();
+    expect(run([uld('A', 'EL', line('UN1263-II')), uld('B', 'HR', line('UN1479-II'))])).toBeUndefined();
   });
 
   it('does not judge ULDs in different sections as neighbours', () => {
     const lower = { ...uld('B', '11L', line('UN1479-II')), section: 'forwardHold' };
-    expect(run([uld('A', '5L', line('UN1263-II')), lower])).toBeUndefined();
+    expect(run([uld('A', 'EL', line('UN1263-II')), lower])).toBeUndefined();
   });
 
   it('ignores goods that are not on the NOTOC', () => {
-    expect(run([uld('A', '5L', line('UN1263-II')), uld('B', '5R', line('UN3481-II', 2000, 'electronics'))])).toBeUndefined();
+    expect(run([uld('A', 'EL', line('UN1263-II')), uld('B', 'ER', line('UN3481-II', 2000, 'electronics'))])).toBeUndefined();
   });
 
   it('only checks inside a ULD when the aircraft layout is unknown', () => {
-    const ulds = [uld('A', '5L', line('UN1263-II')), uld('B', '5R', line('UN1479-II'))];
+    const ulds = [uld('A', 'EL', line('UN1263-II')), uld('B', 'ER', line('UN1479-II'))];
     expect(validateCargoLoad(ulds, {}).warnings.find(w => w.ruleId === 'dgSegregation')).toBeUndefined();
   });
 
   it('can be switched off, and shows up in the settings list', () => {
-    const ulds = [uld('A', '5L', line('UN1263-II')), uld('B', '5R', line('UN1479-II'))];
+    const ulds = [uld('A', 'EL', line('UN1263-II')), uld('B', 'ER', line('UN1479-II'))];
     expect(run(ulds, { dgSegregation: false })).toBeUndefined();
     const rule = getValidationRules().find(r => r.id === 'dgSegregation');
     expect(rule).toBeDefined();

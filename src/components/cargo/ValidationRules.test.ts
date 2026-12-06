@@ -27,7 +27,7 @@ const ctx = { aircraftConfig: AIRCRAFT_CONFIGS['B77F'] };
 
 describe('cold chain proximity', () => {
   it('is informational, not a caution/error', () => {
-    const res = validateCargoLoad([cold('C', '5L'), electronics('E', '6L')], ctx);
+    const res = validateCargoLoad([cold('C', 'EL'), electronics('E', 'FL')], ctx);
     expect(ruleIds(res.infos)).toContain('coldChainProximity');
     expect(ruleIds(res.errors)).not.toContain('coldChainProximity');
     expect(ruleIds(res.warnings)).not.toContain('coldChainProximity');
@@ -36,24 +36,24 @@ describe('cold chain proximity', () => {
   });
 
   it('does not treat live animals as cold chain', () => {
-    const res = validateCargoLoad([animals('A', '5L'), electronics('E', '6L')], ctx);
+    const res = validateCargoLoad([animals('A', 'EL'), electronics('E', 'FL')], ctx);
     expect(ruleIds(res.infos)).not.toContain('coldChainProximity');
   });
 
   it('stays quiet when the cold cargo is not adjacent', () => {
-    const res = validateCargoLoad([cold('C', '1L'), electronics('E', '8L')], ctx);
+    const res = validateCargoLoad([cold('C', 'AL'), electronics('E', 'HL')], ctx);
     expect(ruleIds(res.infos)).not.toContain('coldChainProximity');
   });
 
   it('lists each affected ULD only once', () => {
-    const res = validateCargoLoad([cold('C', '5L'), electronics('E1', '5R'), electronics('E2', '6L')], ctx);
+    const res = validateCargoLoad([cold('C', 'EL'), electronics('E1', 'ER'), electronics('E2', 'FL')], ctx);
     const issue = res.infos.find(i => i.ruleId === 'coldChainProximity');
     expect(issue.affectedUlds.sort()).toEqual(['C', 'E1', 'E2']);
   });
 });
 
 describe('rule toggles', () => {
-  const load = [cold('C', '5L'), electronics('E', '6L')];
+  const load = [cold('C', 'EL'), electronics('E', 'FL')];
 
   it('defaults to every configurable rule on', () => {
     const defaults = getDefaultEnabledRules();
@@ -76,11 +76,11 @@ describe('rule toggles', () => {
 
   it('makes the move preview respect the toggles', () => {
     const ulds = [
-      { ...cold('C', '5L') }, { ...electronics('E', '6L') }
+      { ...cold('C', 'EL') }, { ...electronics('E', 'FL') }
     ];
     const off = { ...getDefaultEnabledRules(), coldChainProximity: false };
-    const on = planMove(ulds, { ...ulds[1], position: '1L' }, 'B77F', null);
-    const muted = planMove(ulds, { ...ulds[1], position: '1L' }, 'B77F', off);
+    const on = planMove(ulds, { ...ulds[1], position: 'AL' }, 'B77F', null);
+    const muted = planMove(ulds, { ...ulds[1], position: 'AL' }, 'B77F', off);
     expect(ruleIds(on.diff.resolved)).toContain('coldChainProximity');
     expect(ruleIds(muted.diff.resolved)).not.toContain('coldChainProximity');
     expect(evaluateLoad(ulds, AIRCRAFT_CONFIGS['B77F'], off).validation.infos.map(i => i.ruleId))

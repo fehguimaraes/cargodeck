@@ -25,14 +25,14 @@ const avi = (id, section, position) => make(id, section, position, { category: '
 
 describe('checkFit', () => {
   it('rejects ULD types the section does not accept', () => {
-    expect(checkFit(make('A', 'mainDeck', '1L'), 'forwardHold', config).ok).toBe(false);
+    expect(checkFit(make('A', 'mainDeck', 'AL'), 'forwardHold', config).ok).toBe(false);
   });
 
-  it('rejects ULDs heavier than the per-ULD section limit', () => {
+  it('rejects ULDs heavier than their own type allows', () => {
     const heavy = make('A', 'forwardHold', '11L', { weight: 1600 });
     const res = checkFit(heavy, 'aftHold', config);
     expect(res.ok).toBe(false);
-    expect(res.reason).toMatch(/per-ULD limit/);
+    expect(res.reason).toMatch(/1588 kg limit of a LD3/);
   });
 
   it('accepts a compatible section', () => {
@@ -59,7 +59,7 @@ describe('slot options', () => {
   it('disables a swap when the occupant would not fit the slot being vacated', () => {
     // main deck PMC cannot go to the hold, so swapping with it from a hold slot is impossible
     const mover = make('A', 'forwardHold', '11L');
-    const pmc = make('P', 'mainDeck', '1L');
+    const pmc = make('P', 'mainDeck', 'AL');
     const opts = getSlotOptions(mover, 'mainDeck', [mover, pmc], config);
     expect(opts.every(o => !o.available)).toBe(true);
   });
@@ -117,7 +117,7 @@ describe('planMove', () => {
 
   it('refuses incompatible moves', () => {
     const ulds = [make('A', 'forwardHold', '11L')];
-    const plan = planMove(ulds, { ...ulds[0], section: 'mainDeck', position: '1L' }, AC);
+    const plan = planMove(ulds, { ...ulds[0], section: 'mainDeck', position: 'AL' }, AC);
     expect(plan.ok).toBe(false);
     expect(plan.error).toMatch(/not accepted/);
   });
@@ -156,5 +156,49 @@ describe('diffValidation', () => {
     const diff = diffValidation(v, v);
     expect(diff.resolved).toHaveLength(0);
     expect(diff.remaining.length).toBeGreaterThan(0);
+  });
+});
+
+
+describe('lower hold rows: a pallet or two containers', () => {
+  const pallet = (id, position, extra = {}) => make(id, 'forwardHold', position, { uld_type: 'LD7', weight: 2000, ...extra });
+  const box = (id, position, extra = {}) => make(id, 'forwardHold', position, extra);
+
+  it('offers a container only L and R positions, and a pallet only P positions', () => {
+    const container = getSlotOptions(box('A', '11L'), 'forwardHold', [box('A', '11L')], config).map(o => o.position);
+    expect(container.every(p => !p.endsWith('P'))).toBe(true);
+    expect(container).toContain('13R');
+    const palletOptions = getSlotOptions(pallet('P', '11P'), 'forwardHold', [pallet('P', '11P')], config).map(o => o.position);
+    expect(palletOptions.every(p => p.endsWith('P'))).toBe(true);
+    expect(palletOptions).toContain('23P');
+  });
+
+  it('blocks a container from a row that holds a pallet, and a pallet from a row with a container', () => {
+    const ulds = [pallet('P', '12P'), box('A', '11L'), box('B', '13R')];
+    const toPalletRow = getSlotOptions(ulds[1], 'forwardHold', ulds, config).find(o => o.position === '12L');
+    expect(toPalletRow.available).toBe(false);
+    expect(toPalletRow.reason).toMatch(/holds a pallet/);
+    const toBoxRow = getSlotOptions(ulds[0], 'forwardHold', ulds, config).find(o => o.position === '13P');
+    expect(toBoxRow.available).toBe(false);
+    expect(toBoxRow.reason).toMatch(/already holds a container/);
+  });
+
+  it('lets a container move beside another container in the same row', () => {
+    const ulds = [box('A', '11L'), box('B', '12L')];
+    expect(getSlotOptions(ulds[0], 'forwardHold', ulds, config).find(o => o.position === '12R').available).toBe(true);
+  });
+
+  it('refuses to plan a container into a pallet position, or a pallet into a container position', () => {
+    const ulds = [box('A', '11L'), pallet('P', '12P')];
+    expect(planMove(ulds, { ...ulds[0], position: '13P' }, AC)).toMatchObject({ ok: false });
+    expect(planMove(ulds, { ...ulds[0], position: '13P' }, AC).error).toMatch(/pallet position/);
+    expect(planMove(ulds, { ...ulds[1], position: '13L' }, AC).error).toMatch(/container position/);
+  });
+
+  it('only swaps a pallet with a pallet and a container with a container', () => {
+    const ulds = [box('A', '11L'), box('B', '12R')];
+    const plan = planMove(ulds, { ...ulds[0], position: '12R' }, AC);
+    expect(plan.ok).toBe(true);
+    expect(plan.swapped).toMatchObject({ uld_id: 'B', position: '11L' });
   });
 });

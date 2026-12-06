@@ -73,8 +73,8 @@ describe('generation fingerprint', () => {
   };
 
   it('is unchanged for the data version', () => {
-    expect(DATA_VERSION).toBe(7);
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('46 ULDs, 80000 kg, f12246e6');
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('50 ULDs, 80000 kg, 7298ec5e');
+    expect(DATA_VERSION).toBe(8);
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('35 ULDs, 79972 kg, 7c2e01f1');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('32 ULDs, 80000 kg, 517bc829');
   });
 });

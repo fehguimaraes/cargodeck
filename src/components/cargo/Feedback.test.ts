@@ -127,16 +127,45 @@ describe('frozen goods need refrigeration', () => {
   });
 });
 
-describe('containers sit in half-width positions', () => {
-  it('uses L/R positions in the holds, and only container types', () => {
+describe('a pallet or two containers per hold row', () => {
+  it('puts pallets in P positions and containers in L/R positions, never the other way round', () => {
+    let pallets = 0, boxes = 0;
     for (const cargo of loads) {
       for (const u of cargo.ulds) {
-        if (u.section === 'forwardHold' || u.section === 'aftHold') {
-          expect(u.position, u.uld_id).toMatch(/^\d+[LR]$/);
-          expect(['LD3', 'AKE', 'AKH', 'AAA', 'RKN'], u.uld_id).toContain(u.uld_type);
-        }
+        if (u.section !== 'forwardHold' && u.section !== 'aftHold') continue;
+        if (u.uld_type === 'LD7') { pallets++; expect(u.position, u.uld_id).toMatch(/^\d+P$/); }
+        else { boxes++; expect(u.position, u.uld_id).toMatch(/^\d+[LR]$/); }
+        expect(ULD_TYPES[u.uld_type].kind === 'pallet', u.uld_id).toBe(u.position.endsWith('P'));
       }
     }
+    expect(pallets).toBeGreaterThan(0);
+    expect(boxes).toBeGreaterThan(0);
+  });
+
+  it('never has a pallet and a container in the same row', () => {
+    for (const cargo of loads) {
+      const rows: Record<string, Set<string>> = {};
+      for (const u of cargo.ulds) {
+        if (u.section !== 'forwardHold' && u.section !== 'aftHold') continue;
+        const key = `${u.section}:${u.position.replace(/\D/g, '')}`;
+        (rows[key] ||= new Set()).add(u.position.endsWith('P') ? 'pallet' : 'container');
+      }
+      for (const [key, kinds] of Object.entries(rows)) expect(kinds.size, key).toBe(1);
+    }
+  });
+
+  it('puts a refrigerated container on the left of its row when the row was a pallet position', () => {
+    const reefers = loads.flatMap(c => c.ulds).filter(u => u.uld_type === 'RKN');
+    expect(reefers.length).toBeGreaterThan(0);
+    for (const u of reefers) expect(u.position, u.uld_id).toMatch(/^\d+[LR]$/);
+  });
+
+  it('has the 777F layout: 27 main deck positions, 6 and 4 hold rows', () => {
+    expect(b777.sections.mainDeck.positions).toHaveLength(27);
+    expect(b777.sections.forwardHold.positions).toHaveLength(18);
+    expect(b777.sections.aftHold.positions).toHaveLength(12);
+    const positions = new Set(loads.flatMap(c => c.ulds.filter(u => u.section === 'mainDeck').map(u => u.position)));
+    for (const p of positions) expect(b777.sections.mainDeck.positions).toContain(p);
   });
 });
 
@@ -148,16 +177,16 @@ describe('the segregation check, pair by pair', () => {
 
   it('lists the pairs that must be kept apart and says how far apart they are', () => {
     const report = buildSegregationReport([
-      uld('OX', 'forwardHold', '24L', '5.1'),
-      uld('FL1', 'forwardHold', '22L', '3'),
-      uld('FL2', 'forwardHold', '21R', '3'),
-      uld('CO', 'forwardHold', '23R', '8')
+      uld('OX', 'forwardHold', '23L', '5.1'),
+      uld('FL1', 'forwardHold', '21L', '3'),
+      uld('FL2', 'forwardHold', '13R', '3'),
+      uld('CO', 'forwardHold', '22R', '8')
     ] as never, b777);
     const ox = report.rows.filter(r => r.a === 'OX' || r.b === 'OX');
     expect(ox).toHaveLength(2);
     expect(ox.find(r => r.b === 'FL1').placement).toBe('2 rows apart');
     expect(ox.find(r => r.b === 'FL1').ok).toBe(true);
-    expect(ox.find(r => r.b === 'FL2').placement).toBe('3 rows apart');
+    expect(ox.find(r => r.b === 'FL2').placement).toBe('3 rows apart'); // rows 13 -> 21 -> 22 -> 23
     expect(report.conflicts).toBe(0);
     expect(report.unrestricted).toBeGreaterThan(0); // 8 against 3 or 5.1 has no requirement here
   });

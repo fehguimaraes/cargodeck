@@ -1,7 +1,8 @@
 // Pure helpers for moving ULDs between positions/sections.
 // No React in here: everything takes data in and returns data out, so it can be tested directly.
 
-import { getAircraftConfig } from './AircraftData';
+import { getAircraftConfig, ULD_TYPES } from './AircraftData';
+import { positionRow } from './Adjacency';
 import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from './ValidationEngine';
 
 export interface Uld {
@@ -43,6 +44,10 @@ export const checkFit = (uld, sectionKey, config) => {
   }
 
   const gross = grossWeightOf(uld);
+  const ownLimit = ULD_TYPES[uld.uld_type]?.maxGross;
+  if (ownLimit && gross > ownLimit && uld.section !== sectionKey) {
+    return { ok: false, reason: `Gross ${gross} kg exceeds the ${ownLimit} kg limit of a ${uld.uld_type}` };
+  }
   if (gross > section.maxUldWeight) {
     return {
       ok: false,
@@ -60,6 +65,41 @@ export const checkFit = (uld, sectionKey, config) => {
 export const checkMove = (uld, fromSection, toSection, config) =>
   fromSection === toSection ? { ok: true } : checkFit(uld, toSection, config);
 
+/**
+ * Can this ULD sit in this position of a lower hold? A row takes one pallet ("11P") or two
+ * containers ("11L", "11R"): a pallet only fits a P position and a container only an L or R one,
+ * and a row with a pallet in it has no room for containers (and the other way round).
+ * Sections that are not made of such rows accept any position.
+ */
+export const checkPosition = (uld, sectionKey, position, ulds, config) => {
+  const section = config?.sections?.[sectionKey];
+  if (!section?.rowLayout) return { ok: true };
+
+  const spec = ULD_TYPES[uld.uld_type];
+  const isPalletPosition = position.endsWith('P');
+  if (isPalletPosition && spec?.kind !== 'pallet') {
+    return { ok: false, reason: `${position} is a pallet position: ${uld.uld_type} is a container` };
+  }
+  if (!isPalletPosition && spec?.kind === 'pallet') {
+    return { ok: false, reason: `${position} is a half-width container position: ${uld.uld_type} is a pallet` };
+  }
+
+  const row = positionRow(position);
+  const others = ulds.filter(u =>
+    u.uld_id !== uld.uld_id && u.section === sectionKey && positionRow(u.position) === row && u.position !== position
+  );
+  const clash = others.find(u => u.position.endsWith('P') !== isPalletPosition);
+  if (clash) {
+    return {
+      ok: false,
+      reason: isPalletPosition
+        ? `Row ${row} already holds a container (${clash.uld_id}): a pallet needs the whole row`
+        : `Row ${row} holds a pallet (${clash.uld_id}): no room for a container`
+    };
+  }
+  return { ok: true };
+};
+
 /** Who is sitting in this slot, ignoring `excludeId` (the ULD being moved)? */
 export const findOccupant = (ulds, sectionKey, position, excludeId) =>
   ulds.find(u => u.uld_id !== excludeId && u.section === sectionKey && u.position === position) || null;
@@ -74,7 +114,14 @@ export const getSlotOptions = (moving, sectionKey, ulds, config) => {
 
   const fit = checkMove(moving, moving.section, sectionKey, config);
 
-  return section.positions.map(position => {
+  // a pallet is never offered an L/R position, nor a container a P one
+  const kindFits = (position: string) => {
+    if (!section.rowLayout) return true;
+    const isPalletPosition = position.endsWith('P');
+    return isPalletPosition === (ULD_TYPES[moving.uld_type]?.kind === 'pallet');
+  };
+
+  return section.positions.filter(kindFits).map(position => {
     const isCurrent = moving.section === sectionKey && moving.position === position;
     const occupant = isCurrent ? null : findOccupant(ulds, sectionKey, position, moving.uld_id);
 
@@ -82,16 +129,22 @@ export const getSlotOptions = (moving, sectionKey, ulds, config) => {
       return { position, occupant, isCurrent, available: false, reason: fit.reason };
     }
 
+    const place = isCurrent ? { ok: true } : checkPosition(moving, sectionKey, position, ulds, config);
+    if (!place.ok) {
+      return { position, occupant, isCurrent, available: false, reason: place.reason };
+    }
+
     if (occupant) {
       // A swap sends the occupant to the slot we are leaving, so it has to fit there.
       const swapFit = checkMove(occupant, occupant.section, moving.section, config);
-      if (!swapFit.ok) {
+      const swapPlace = swapFit.ok ? checkPosition(occupant, moving.section, moving.position, ulds, config) : swapFit;
+      if (!swapPlace.ok) {
         return {
           position,
           occupant,
           isCurrent,
           available: false,
-          reason: `Cannot swap with ${occupant.uld_id}: ${swapFit.reason}`
+          reason: `Cannot swap with ${occupant.uld_id}: ${swapPlace.reason}`
         };
       }
     }
@@ -181,13 +234,18 @@ export const planMove = (
   }
 
   const slotChanged = original.section !== edited.section || original.position !== edited.position;
+  if (slotChanged) {
+    const place = checkPosition(edited, edited.section, edited.position, ulds, config);
+    if (!place.ok) return { ok: false, error: place.reason };
+  }
   const occupant = slotChanged ? findOccupant(ulds, edited.section, edited.position, edited.uld_id) : null;
 
   let swapped = null;
   if (occupant) {
     const swapFit = checkMove(occupant, occupant.section, original.section, config);
-    if (!swapFit.ok) {
-      return { ok: false, error: `Cannot swap with ${occupant.uld_id}: ${swapFit.reason}` };
+    const swapPlace = swapFit.ok ? checkPosition(occupant, original.section, original.position, ulds, config) : swapFit;
+    if (!swapPlace.ok) {
+      return { ok: false, error: `Cannot swap with ${occupant.uld_id}: ${swapPlace.reason}` };
     }
     swapped = {
       ...occupant,

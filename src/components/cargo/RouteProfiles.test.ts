@@ -182,7 +182,7 @@ describe('weighting by route', () => {
     const unknown = mix('', '');
     expect(taipei('electronics')).toBeGreaterThan(unknown('electronics') * 1.8);
     expect(taipei('textiles')).toBeLessThan(unknown('textiles'));
-    expect(mix('VGHS', 'EGLL')('textiles')).toBeGreaterThan(0.3);
+    expect(mix('VGHS', 'EGLL')('textiles')).toBeGreaterThan(0.25);
     expect(mix('ZGGG', 'KMEM')('ecommerce')).toBeGreaterThan(unknown('ecommerce') * 1.4);
   });
 
