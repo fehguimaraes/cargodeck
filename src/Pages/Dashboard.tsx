@@ -383,7 +383,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
               <div className="lg:col-span-2">
-                <AircraftDiagram cargoData={cargoData} displayUnit={config.displayUnit} />
+                <AircraftDiagram flightData={flightData} cargoData={cargoData} displayUnit={config.displayUnit} />
               </div>
               <PayloadUtilization cargoData={cargoData} displayUnit={config.displayUnit} />
             </div>
