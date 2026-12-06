@@ -1,296 +1,61 @@
 # CargoDeck
 
-A fork of Freight Dispatch Companion, taken towards a more realistic freight dispatch and load planning simulation, built around the **Boeing 777F**.
+A freight dispatch and load-planning simulator for flight-sim pilots, built around the **Boeing 777F**.
 
-- Live app: https://fehguimaraes.github.io/cargodeck/
-- **Scope:** only the 777F is offered in the app. The other aircraft are still in `src/components/cargo/AircraftData.ts`, marked `listed: false` and hidden, so they can come back later.
-- **Where the data comes from:** none of it is from a weight-and-balance manual. The 777F position layout follows a layout reference; limits, ULD volumes and CG are rounded or simplified figures. The dangerous goods table and the segregation matrix are approximations. Every data file says how far it can be trusted, and changing any of it means bumping `DATA_VERSION` (seeds then flag manifests made with other data).
-- **Seeds:** every manifest shows a seed (`CD<version>-XXXXXXXX`); the same seed with the same inputs gives the same manifest.
-- Simulation only: not for real operations.
+Give it a flight (import a SimBrief OFP or type one in) and it builds a believable cargo load for it: shipments, ULDs, weights, dangerous goods, temperature-controlled cargo, a position-by-position loading plan and the paperwork that goes with it, in the style of a legacy airline system.
 
-The rest of this file is the original project's README.
+**Live app:** https://fehguimaraes.github.io/cargodeck/
 
----
+![Dashboard](docs/dashboard.png)
 
-✈️ **Freight Dispatch Companion**
+> **Simulation only.** Nothing here is for real operations. Cargo, shipments and documents are generated for flight-sim use. Company names can be real, only for realism, with no affiliation; a switch turns them off for fictional ones.
 
-A web-based cargo manifest and freight dispatch companion built for flight simulation enthusiasts who want something more realistic than spreadsheets — without the overhead of a full airline management sim.
+## What it does
 
-This project focuses on cargo operations and dispatch flow, designed to feel like a real-world freight desk rather than a game menu.
-<img width="1897" height="963" alt="Screenshot 2026-01-23 154247" src="https://github.com/user-attachments/assets/a1e5550e-1707-45b9-b7ec-2a82762325c8" />
-<img width="1895" height="953" alt="Screenshot 2026-01-23 154330" src="https://github.com/user-attachments/assets/b16490bd-7adf-45f3-afcd-6cb199dee149" />
-<img width="1882" height="817" alt="Screenshot 2026-01-23 154344" src="https://github.com/user-attachments/assets/c003ce8d-b143-4aa8-a869-31f47abd57ad" />
-<img width="1309" height="836" alt="Screenshot 2026-01-23 154357" src="https://github.com/user-attachments/assets/66a99ab9-164b-4715-ba76-2c142d6a121f" />
-<img width="1437" height="695" alt="Screenshot 2026-01-23 154404" src="https://github.com/user-attachments/assets/4889a507-0b8e-439b-8425-4036f7735709" />
-<img width="1316" height="881" alt="Screenshot 2026-01-23 154421" src="https://github.com/user-attachments/assets/fbc4628f-ce81-4595-a366-dff75364ebaa" />
-<img width="1152" height="877" alt="Screenshot 2026-01-23 154432" src="https://github.com/user-attachments/assets/d965fa36-2d5f-4d42-92f1-061a969fa3ad" />
+- **Flight input.** Import a SimBrief OFP (route, aircraft, registration, times, payload and unit) or enter a flight by hand. KG/LBS follows the OFP and is used throughout.
+- **A load that follows the route.** The payload becomes shipments (one air waybill each), and big shipments span several ULDs. The commodity mix depends on where the flight goes, and each commodity has a density range: light goods (e-commerce, textiles) fill the volume before the weight, dense goods (machinery, metals) the other way around. The load reports whether it reached the planned payload or ran out of positions or section limits first.
+- **The real 777F layout.** 27 main deck positions (A to P, with a single R at the tail), lower hold rows that take either one pallet or two half-width containers, and the bulk compartment. Each ULD type only goes where it fits.
+- **Position map.** The positions are drawn as they sit in the aircraft, empty or occupied, coloured by content, with a tooltip per position. With **Edit** on, drag a ULD onto a position to move it or onto another ULD to swap. Allowed targets light up, refused ones are dimmed with the reason, and the same rules apply as in the edit dialog.
+- **Dangerous goods.** UN numbers, classes, packing groups, packing instructions, ERG codes, Cargo Aircraft Only (CAO) packages, lithium batteries (including Section II) and dry ice. CAO packages that need to be reachable go on the main deck only. The NOTOC lists every line and checks segregation pair by pair.
+- **Temperature control.** Per-commodity ranges; frozen goods go in active refrigerated units (or on dry ice), never in the bulk hold; the bulk hold is heated, not cooled, and the documents say so.
+- **Validation.** Weight and structural limits, heavy cargo, CG envelope, CAO access, segregation and more, with an explanation for each rule. Changes in the edit dialog or on the map show what they fix or break.
+- **Seeds.** Every manifest has a seed (`CD<version>-XXXXXXXX`). The same seed and inputs always give the same load. Copy the seed to rebuild the same flight later.
 
-🌐 **Live App**
-https://joemcf09.github.io/freight-dispatch-companion/#/
+## Documents
 
-**What This Is**
+The **Cargo Manifest** and the **NOTOC** are plain ASCII, 80 columns, the way a legacy line printer would put them out. The on-screen preview, print, copy and `.txt` download are all the same text.
 
-Freight Dispatch Companion is a lightweight dispatch tool intended to support:
+![Cargo manifest](docs/manifest.png)
 
-Cargo flight planning
+The manifest has the flight line (UTC times), the loading list per section with SHC codes, empty positions, totals with the payload to put in SimBrief, the air waybill list with shipper and consignee, and special instructions (temperatures, live animals, remarks). The NOTOC has the dangerous goods lines with position and ULD, the segregation check, handling notes, the standard statement about damaged or leaking packages and blank signature lines.
 
-Cargo manifest visualization
+## How far to trust the data
 
-A clean, modern interface that stays out of the way
+This is a **simulation**, not a weight-and-balance tool, and the data says so file by file.
 
-It’s built to complement flight simulators (MSFS, X-Plane, etc.), not replace them.
+- The 777F position layout follows a layout reference, not a loading manual. Section limits, ULD tares, volumes, the refrigerated units and the CG envelope are rounded or simplified figures.
+- The dangerous goods table, packing instructions, ERG codes and the segregation matrix are approximations of the IATA DGR written from memory. The SHC codes are too. Check them against the current manuals before relying on them for anything.
+- Not modelled yet: the centreline position A, 16/20 ft pallets across two rows (ABL/ABR), per-position weight limits.
+- The other aircraft in `src/components/cargo/AircraftData.ts` are kept but hidden (`listed: false`); their data is the original project's and unverified.
+- Changing generation data means bumping `DATA_VERSION` (seeds carry it, so old manifests are flagged).
 
-**What This App Isn’t**
+## Run it
 
-Freight Dispatch Companion is intentionally focused. It is not:
-
-❌ A full airline or cargo company management simulator
-
-❌ A replacement for SimBrief, ACARS clients, or flight planning tools
-
-❌ A live flight tracker or multiplayer dispatch system
-
-❌ A real-world operational tool (this is strictly for simulation use)
-
-The goal isn’t to model everything.
-It’s to support the dispatch and cargo side of flight simulation in a way that feels grounded, practical, and enjoyable to use.
-
-If you’re looking for deep financial modeling, pilot rosters, or real-time fleet tracking — this app isn’t trying to compete there.
-
-**Features**
-✈️ **SimBrief Flight Integration**
-
-Import live SimBrief OFP data, including route, aircraft type, payload, and unit system
-
-Automatic detection of LBS / KG, applied consistently across the UI and generated documents
-
-Designed to sit upstream of the cockpit, before aircraft EFBs or loading tools
-
-📦 **Cargo Distribution Engine**
-
-Converts a single payload number into a realistic cargo load
-
-Breaks payload into individual ULDs distributed across:
-
-Main deck
-
-Lower holds
-
-Bulk (where applicable)
-
-Enforces aircraft-specific structural limits and deck capacities
-
-Assigns believable, non-uniform weights to each ULD (no copy-paste blocks)
-
-🧾 **Cargo Categories & Load Types**
-
-Supports multiple cargo categories, including (but not limited to):
-
-General Freight
-
-Pharmaceuticals
-
-Seafood & Perishables
-
-High-Value Electronics
-
-Industrial Machinery
-
-Automotive Parts
-
-Textiles & Garments
-
-Loads can be treated as:
-
-Mixed freight (multiple categories in one shipment)
-
-Single-commodity shipments for realism or event flying
-
-Each ULD receives a context-appropriate description, not just a label.
-
-🏭 **Shipper & Consignee Generation**
-
-Automatically generates simulated shipper and consignee information
-
-Defaults to fictional companies
-
-Optional support for real-world company names in a text-only, clearly simulated context
-
-Category-aware logic (e.g., pharma manufacturers → medical distributors)
-
-Optional region awareness for plausible logistics flows
-
-Global disclaimer clarifying all companies are fictional/simulated with no affiliation
-
-No logos. No branding. No trademark misuse.
-
-📄 **Dispatcher-Style Documentation**
-
-Generates clean, copy-ready paperwork designed to feel like real dispatch output:
-
-Cargo Manifest / Load Sheet
-
-Structural load summaries by aircraft section
-
-ULD listings, including:
-
-IDs
-
-ULD types
-
-Individual weights
-
-Cargo descriptions
-
-Dispatcher-style remarks and notes
-
-Optional PDF export for printing or VA use
-
-Everything is formatted for readability and realism, not screenshots.
-
-🌡️ **Cargo Advisories (Informational)**
-
-For applicable cargo types, the app provides informational guidance, such as:
-
-Cold-chain recommendations for pharmaceuticals
-
-Perishable handling notes for seafood and similar cargo
-
-These advisories:
-
-Appear in manifests and remarks
-
-Do not control simulator systems
-
-Are strictly informational for immersion and realism
-
-📑 **Advanced (Optional) Documentation**
-
-For deeper immersion or VA/event operations:
-
-Simulated NOTOC (Notice to Captain)
-
-Clearly labeled as simulation-only
-
-Used for special or sensitive cargo
-
-Air Waybill (AWB) / Shipment Reference Numbers
-
-Generated for realism and record-keeping
-
-Useful for VA flights, group events, or long-form ops
-
-📊 **Visual Dispatch Dashboard**
-
-Provides at-a-glance operational context, including:
-
-Payload utilization
-
-Informational CG location
-
-Structural usage by deck
-
-ULD distribution by aircraft section
-
-All visualizations are informational only and do not override aircraft logic.
-
-🧩 **Simulator-Agnostic by Design**
-
-Does not inject payloads or data into the simulator
-
-Does not alter aircraft behavior
-
-Does not compete with aircraft EFBs
-
-Designed to coexist cleanly with:
-PMDG, Fenix, iniBuilds, Toliss, Rotate, and other aircraft ecosystems.
-
-🧱 **Data-Driven Architecture**
-
-Cargo categories, companies, templates, and document formats are data-driven
-
-JSON-based initially, with a path toward SQLite
-
-Designed for:
-
-Easy expansion
-
-Community contributions
-
-Reduced repetition via anti-duplication logic
-
-🔮 **Future-Ready (Planned)**
-
-Architecture includes hooks for future expansion, such as:
-
-Virtual Airline (VA) integration
-
-Career or reputation tracking (manual or post-flight)
-
-Event flying and WorldFlight-style operations
-
-Additional airframes as the project grows
-
-**Tech Stack:**
-
-React + TypeScript
-
-Vite
-
-Tailwind CSS
-
-React Router
-
-GitHub Pages (deployment)
-
-This project is intentionally front-end focused and lightweight.
-
-**Deployment**
-
-The app is automatically deployed using GitHub Actions.
-
-Every push to main, Builds the app, Publishes it to GitHub Pages and Updates the live site
-
-Live URL:
-**https://joemcf09.github.io/freight-dispatch-companion/#/**
-
-**Local Development**
-
-To run the project locally:
-
+```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173/cargodeck/
+npm test         # unit tests (vitest)
+npm run build
+```
 
+Every push to `main` is built and published to GitHub Pages by a GitHub Action.
 
-Then open:
-http://localhost:5173
+## Built with
 
-**Project Status**
+React 19, TypeScript, Vite, Tailwind CSS with shadcn/ui, `@dnd-kit` for drag and drop, vitest. The generation, validation, move and document code is pure functions with tests (`src/components/cargo/*.test.ts`).
 
-This project is under active development.
+## Credits and license
 
-Current focus:
+CargoDeck started as a fork of [Freight Dispatch Companion](https://github.com/joemcf09/freight-dispatch-companion) by joemcf09, which provided the original app, cargo categories and company data. Since then the generation model, 777F layout, dangerous goods, refrigeration, validation, position map and documents have been reworked.
 
-Expanding supported airframes
-
-Improving realism
-
-Keeping the interface clean and usable
-
-Features are added deliberately to avoid turning the app into a bloated management sim.
-
-**Why This Exists**
-
-Most cargo tools in the flight-sim space are either:
-
-Too simplistic, or
-
-Overly complex and time-consuming
-
-Freight Dispatch Companion sits in the middle — realistic enough to feel right, simple enough to actually use.
-
-Built by a simmer, for simmers.
-
-License
-
-MIT — use it, fork it, and build on it.
+MIT, as in the original project. Use it, fork it, build on it.
