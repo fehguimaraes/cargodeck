@@ -1,3 +1,4 @@
+import { formatDuration } from './FlightFormat';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -130,13 +131,5 @@ export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
 }
 
 function formatFlightTime(timeStr) {
-  if (!timeStr) return '--:--';
-  // SimBrief returns time in seconds or as HH:MM format
-  if (typeof timeStr === 'number' || !timeStr.includes(':')) {
-    const totalSeconds = parseInt(timeStr);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-  }
-  return timeStr;
+  return formatDuration(timeStr) || '--:--';
 }

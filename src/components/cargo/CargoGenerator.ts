@@ -7,6 +7,7 @@ import { getRandomCompany, generateAWBNumber } from './CompanyData';
 import { createRng, newSeed } from './Random';
 import { resolveRoute, categoryWeight } from './RouteProfiles';
 import { pickDgEntry, makeDgLine, buildNotocItems } from './DangerousGoods';
+import { usesActiveUnit, bulkAllowed, activeUnitFor, COMMODITY_TEMPERATURE } from './Refrigeration';
 import type { DgEntry } from './DangerousGoods';
 import type { Rng } from './Random';
 
@@ -40,7 +41,7 @@ export const generateCargoLoad = ({
   destination?: string;
   /** same seed + same inputs => same manifest; a new one is made when omitted */
   seed?: string;
-  /** positions that already hold a ULD (locked ones): nothing is generated there */
+  /** positions that already hold a ULD (locked ones), as `section:position`: nothing is generated there */
   occupiedPositions?: string[];
 }) => {
   const config = getAircraftConfig(aircraftType);
@@ -71,8 +72,8 @@ export const generateCargoLoad = ({
     const section = config.sections[sectionKey];
     if (!section) continue;
     // shuffled, so shipments are not always side by side
-    for (const position of rng.shuffle<string>(section.positions.filter(p => !occupied.has(p)))) {
-      const uldType = rng.pick<string>(section.uldTypes);
+    for (const position of rng.shuffle<string>(section.positions.filter(p => !occupied.has(`${sectionKey}:${p}`)))) {
+      const uldType = rng.pick<string>(section.uldTypes.filter((t: string) => !ULD_TYPES[t].active));
       slots.push({ sectionKey, position, uldType, volume: uldVolume(uldType, section) });
     }
   }
@@ -92,33 +93,60 @@ export const generateCargoLoad = ({
     const usedConsignees: string[] = [];
     let shipment: Shipment | null = null;
 
-    // Step 1: fill every position with the volume the commodity would take, at its density.
-    const candidates: Candidate[] = [];
-    for (const slot of slots) {
-      const uldSpec = ULD_TYPES[slot.uldType];
-      const section = config.sections[slot.sectionKey];
-
-      // Start a new shipment when the last one has all its ULDs
-      if (!shipment || shipment.remaining <= 0) {
-        const category = draftRng.weighted<string>(availableCategories, c => categoryWeight(route, c) * densityFit(c, wanted));
+    // One shipment: category and commodity picked for the route and the density needed, then its
+    // company, waybill, packaging and refrigeration. The bulk hold only takes what may go there.
+    const newShipment = (sectionKey: string): Shipment => {
+      for (let attempt = 0; ; attempt++) {
+        const category = attempt < 8
+          ? draftRng.weighted<string>(availableCategories, c => categoryWeight(route, c) * densityFit(c, wanted))
+          : 'general_freight';
         const description = getRandomDescription(category, usedDescriptions, draftRng, route);
+        const dg = pickDgEntry(category, description, draftRng);
+        const onDryIce = dg?.id === 'UN1845';
+        const notifiable = !!dg && dg.notoc !== false;
+        if (sectionKey === 'bulk' && !bulkAllowed(description, onDryIce, notifiable) && attempt < 12) continue;
+
         usedDescriptions.push(description);
         const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng: draftRng, near: route.origin });
         const consignee = getRandomCompany(category, 'consignee', usedConsignees, { useRealWorld: useRealWorldCompanies, rng: draftRng, near: route.destination });
         usedShippers.push(shipper.name);
         usedConsignees.push(consignee.name);
-        shipment = {
+        return {
           category,
           description,
           shipper,
           consignee,
           awb: generateAWBNumber(draftRng),
-          dg: pickDgEntry(category, description, draftRng),
+          dg,
+          onDryIce,
+          notifiable,
+          active: usesActiveUnit(category, description, onDryIce, draftRng.next()),
           density: sampleDensity(category, draftRng),
           remaining: shipmentSize(category, draftRng)
         };
       }
+    };
+
+    // Step 1: fill every position with the volume the commodity would take, at its density.
+    const candidates: Candidate[] = [];
+    for (const original of slots) {
+      let slot = original;
+
+      // Start a new shipment when the last one has all its ULDs, or when this one cannot stay
+      // where the next position is (a frozen shipment or dangerous goods cannot go in the bulk hold)
+      if (shipment && shipment.remaining > 0 && slot.sectionKey === 'bulk' && !bulkAllowed(shipment.description, shipment.onDryIce, shipment.notifiable)) {
+        shipment.remaining = 0;
+      }
+      if (!shipment || shipment.remaining <= 0) {
+        shipment = newShipment(slot.sectionKey);
+      }
       shipment.remaining--;
+
+      // frozen and active-cooled goods get a refrigerated unit of their own
+      const active = shipment.active ? activeUnitFor(slot.sectionKey) : null;
+      if (active) slot = { ...slot, uldType: active, volume: ULD_TYPES[active].volume };
+      const uldSpec = ULD_TYPES[slot.uldType];
+      const section = config.sections[slot.sectionKey];
 
       // weight = volume x fill x density, and never more than the ULD (or the hold) can take
       const density = shipment.density * (1 + (draftRng.next() * 2 - 1) * PIECE_JITTER);
@@ -164,7 +192,7 @@ export const generateCargoLoad = ({
     const section = config.sections[sectionKey];
     const catData = CARGO_CATEGORIES[category];
 
-    const dgItems = ship.dg ? [makeDgLine(ship.dg, category, actualWeight, rest)] : [];
+    const dgItems = ship.dg ? [makeDgLine(ship.dg, category, actualWeight, rest, sectionKey === 'mainDeck')] : [];
     const hazmat = dgItems.some(line => line.notoc);
 
     const uld = {
@@ -191,8 +219,9 @@ export const generateCargoLoad = ({
       shipment_parts: 1,
       shipment_weight: Math.round(actualWeight),
       temp_controlled: catData.tempControlled,
-      temp_requirement: catData.tempRange || null,
-      temp_advisory: catData.tempAdvisory || null,
+      temp_requirement: COMMODITY_TEMPERATURE[description]?.range || catData.tempRange || null,
+      temp_advisory: COMMODITY_TEMPERATURE[description]?.advisory || catData.tempAdvisory || null,
+      active_cooling: ship.active && uldSpec.active === true,
       dg_items: dgItems,
       hazmat,
       notoc_required: hazmat || category === 'live_animals',
@@ -279,6 +308,12 @@ interface Shipment {
   awb: string;
   /** dangerous goods this shipment carries (the commodity itself, dry ice, or lithium batteries) */
   dg: DgEntry | null;
+  /** travels on dry ice */
+  onDryIce: boolean;
+  /** carries dangerous goods that go on the NOTOC */
+  notifiable: boolean;
+  /** travels in an active refrigerated unit (RAP on the main deck, RKN in a hold) */
+  active: boolean;
   /** kg per m3 this commodity packs to */
   density: number;
   /** ULDs still to be filled with this shipment */
@@ -348,6 +383,7 @@ const generateDispatcherRemarks = (ulds, config, unit) => {
   const remarks = [];
   
   const tempControlled = ulds.filter(u => u.temp_controlled);
+  const bulkCold = tempControlled.filter(u => u.section === 'bulk');
   const hazmat = ulds.filter(u => u.hazmat);
   const lithium = ulds.filter(u => u.lithium_battery);
   
@@ -355,6 +391,16 @@ const generateDispatcherRemarks = (ulds, config, unit) => {
     remarks.push(`TEMP SENSITIVE: ${tempControlled.length} ULD(s) require temperature monitoring. Verify cold chain documentation.`);
   }
   
+  if (bulkCold.length > 0) {
+    const ranges = [...new Set(bulkCold.map(u => u.temp_requirement))].join(' / ');
+    remarks.push(`BULK HOLD: temperature sensitive cargo (${ranges}) in ${bulkCold.map(u => u.uld_id).join(', ')}. Set the bulk hold heating for it; the compartment is heated, not cooled.`);
+  }
+
+  const reefers = ulds.filter(u => u.active_cooling);
+  if (reefers.length > 0) {
+    remarks.push(`ACTIVE COOLING: ${reefers.length} refrigerated unit(s) (${reefers.map(u => u.uld_type).filter((t, i, a) => a.indexOf(t) === i).join('/')}). Check power and set points before loading.`);
+  }
+
   if (hazmat.length > 0) {
     const lines = hazmat.flatMap(u => (u.dg_items || []).filter(l => l.notoc));
     const cao = lines.filter(l => l.cao).length;

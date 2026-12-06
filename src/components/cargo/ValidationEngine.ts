@@ -1,7 +1,7 @@
 // Cargo validation and constraint engine
 
 import { areUldsAdjacent } from './Adjacency';
-import { segregationConflict, SEGREGATION_NOTE } from './DangerousGoods';
+import { segregationConflict, needsAccess, SEGREGATION_NOTE } from './DangerousGoods';
 import type { DgLine } from './DangerousGoods';
 
 export const VALIDATION_LEVELS = {
@@ -36,6 +36,24 @@ const RULES = {
       return violations.length > 0 ? {
         failed: true,
         message: `DG cargo in bulk hold: ${violations.map(u => u.uld_id).join(', ')}`,
+        affectedUlds: violations.map(u => u.uld_id)
+      } : { failed: false };
+    }
+  },
+  caoAccess: {
+    id: 'caoAccess',
+    name: 'CAO Access',
+    description: 'Cargo Aircraft Only packages must be loaded where the crew can see and reach them: on a freighter, the main deck. Class 3 packing group III without a subsidiary risk, Division 6.1 and 6.2, Class 7 and Class 9 are exempt. A lower hold or the bulk compartment cannot be reached in flight.',
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds) => {
+      const violations = ulds.filter(u =>
+        u.section !== 'mainDeck' && (u.dg_items || []).some((l: DgLine) => l.notoc && needsAccess(l))
+      );
+      return violations.length > 0 ? {
+        failed: true,
+        message: `CAO packages that cannot be reached in flight (not on the main deck): ${violations.map(u => `${u.uld_id} (${u.position})`).join(', ')}`,
         affectedUlds: violations.map(u => u.uld_id)
       } : { failed: false };
     }

@@ -15,16 +15,16 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "14P", "21P", "22P", "23P", "24P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"],
         maxWeight: 15000,
-        uldTypes: ["LD3", "LD7", "AKE", "AKH", "AAA"],
+        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "34P", "41P", "42P", "43P", "44P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R"],
         maxWeight: 14000,
-        uldTypes: ["LD3", "LD7", "AKE", "AKH", "AAA"],
+        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -51,16 +51,16 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "14P", "15P", "21P", "22P", "23P", "24P", "25P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "15L", "15R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R", "25L", "25R"],
         maxWeight: 20000,
-        uldTypes: ["LD3", "LD7", "LD1", "AKE", "AKH", "AAA"],
+        uldTypes: ["LD3", "LD1", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "34P", "35P", "41P", "42P", "43P", "44P", "45P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"],
         maxWeight: 18000,
-        uldTypes: ["LD3", "LD7", "LD1", "AKE", "AKH", "AAA"],
+        uldTypes: ["LD3", "LD1", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -87,16 +87,16 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "14P", "21P", "22P", "23P", "24P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"],
         maxWeight: 18000,
-        uldTypes: ["LD3", "LD7", "LD1", "AKE", "AKH"],
+        uldTypes: ["LD3", "LD1", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "34P", "41P", "42P", "43P", "44P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R"],
         maxWeight: 16000,
-        uldTypes: ["LD3", "LD7", "LD1", "AKE", "AKH"],
+        uldTypes: ["LD3", "LD1", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -123,16 +123,16 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "14P", "21P", "22P", "23P", "24P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"],
         maxWeight: 16000,
-        uldTypes: ["LD3", "LD7", "AKE"],
+        uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "34P", "41P", "42P", "43P", "44P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R"],
         maxWeight: 14000,
-        uldTypes: ["LD3", "LD7", "AKE"],
+        uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -159,14 +159,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P", "22P", "23P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R", "22L", "22R", "23L", "23R"],
         maxWeight: 12000,
         uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P", "42P", "43P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R", "42L", "42R", "43L", "43R"],
         maxWeight: 8000,
         uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
@@ -195,16 +195,16 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P", "22P", "23P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R", "22L", "22R", "23L", "23R"],
         maxWeight: 12000,
-        uldTypes: ["LD3", "LD7", "AKE", "AKH"],
+        uldTypes: ["LD3", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P", "42P", "43P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R", "42L", "42R", "43L", "43R"],
         maxWeight: 10000,
-        uldTypes: ["LD3", "LD7", "AKE", "AKH"],
+        uldTypes: ["LD3", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -231,14 +231,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P", "22P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R", "22L", "22R"],
         maxWeight: 8000,
         uldTypes: ["LD3", "LD2", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P", "42P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R", "42L", "42R"],
         maxWeight: 6000,
         uldTypes: ["LD3", "LD2", "AKE", "AKH"],
         maxUldWeight: 1588
@@ -267,14 +267,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R"],
         maxWeight: 5500,
         uldTypes: ["LD3", "LD2", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R"],
         maxWeight: 4000,
         uldTypes: ["LD3", "LD2", "AKE"],
         maxUldWeight: 1588
@@ -303,14 +303,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "21P", "22P"],
+        positions: ["11L", "11R", "12L", "12R", "21L", "21R", "22L", "22R"],
         maxWeight: 3500,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "41P"],
+        positions: ["31L", "31R", "32L", "32R", "41L", "41R"],
         maxWeight: 2500,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
@@ -339,14 +339,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P", "22P", "23P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R", "22L", "22R", "23L", "23R"],
         maxWeight: 8000,
         uldTypes: ["LD3", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P", "42P", "43P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R", "42L", "42R", "43L", "43R"],
         maxWeight: 6000,
         uldTypes: ["LD3", "AKE", "AKH"],
         maxUldWeight: 1588
@@ -375,14 +375,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P", "21P", "22P", "23P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R", "21L", "21R", "22L", "22R", "23L", "23R"],
         maxWeight: 10000,
         uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P", "33P", "41P", "42P", "43P"],
+        positions: ["31L", "31R", "32L", "32R", "33L", "33R", "41L", "41R", "42L", "42R", "43L", "43R"],
         maxWeight: 8000,
         uldTypes: ["LD3", "AKE", "AKH", "AAA"],
         maxUldWeight: 1588
@@ -411,14 +411,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P"],
+        positions: ["11L", "11R", "12L", "12R"],
         maxWeight: 1800,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P"],
+        positions: ["31L", "31R", "32L", "32R"],
         maxWeight: 1200,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
@@ -447,14 +447,14 @@ export const AIRCRAFT_CONFIGS = {
       },
       forwardHold: {
         name: "Forward Lower Hold",
-        positions: ["11P", "12P", "13P"],
+        positions: ["11L", "11R", "12L", "12R", "13L", "13R"],
         maxWeight: 2000,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
         name: "Aft Lower Hold",
-        positions: ["31P", "32P"],
+        positions: ["31L", "31R", "32L", "32R"],
         maxWeight: 1500,
         uldTypes: ["LD3", "AKE"],
         maxUldWeight: 1588
@@ -472,6 +472,9 @@ export const AIRCRAFT_CONFIGS = {
   }
 };
 
+// `active` marks the refrigerated units (a RAP on the main deck, an RKN in a hold). They are never
+// picked at random: a shipment that needs them (frozen goods) gets them. Their tare, gross limit and
+// volume are rough figures for review, not a manufacturer's.
 // `volume` is the usable cargo volume in m3 (what fits inside the contour, not the bounding box).
 // These are round numbers meant for review, not manufacturer figures. A bulk position has no
 // fixed size: the generator scales it to the hold's weight limit (see uldVolume).
@@ -489,8 +492,17 @@ export const ULD_TYPES = {
   AKE: { name: "AKE Container (LD3 equiv)", tare: 75, maxGross: 1588, volume: 4.3, dimensions: "153x156x163 cm" },
   AKH: { name: "AKH Container (LD3 half)", tare: 55, maxGross: 1134, volume: 3.0, dimensions: "153x156x114 cm" },
   AAA: { name: "AAA Container (LD1 equiv)", tare: 75, maxGross: 1588, volume: 4.9, dimensions: "228x156x163 cm" },
+  RAP: { name: "RAP Active Reefer Pallet", tare: 650, maxGross: 4500, volume: 5.0, active: true, dimensions: "318x244 cm base, insulated" },
+  RKN: { name: "RKN Active Reefer Container", tare: 330, maxGross: 1500, volume: 2.8, active: true, dimensions: "153x156x163 cm, insulated" },
   BULK: { name: "Bulk/Loose", tare: 0, maxGross: 99999, volume: 12.0, dimensions: "Variable" }
 };
+
+for (const config of Object.values<any>(AIRCRAFT_CONFIGS)) {
+  for (const [key, section] of Object.entries<any>(config.sections)) {
+    if (key === 'mainDeck') section.uldTypes.push('RAP');
+    else if (key !== 'bulk') section.uldTypes.push('RKN');
+  }
+}
 
 export const getAircraftConfig = (icaoCode) => {
   return AIRCRAFT_CONFIGS[icaoCode] || AIRCRAFT_CONFIGS["B77F"];

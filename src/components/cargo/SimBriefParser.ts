@@ -1,5 +1,6 @@
 // Turns a SimBrief OFP (the JSON from xml.fetcher.php) into the flight data CargoDeck works with.
 
+import { fullFlightNumber } from './FlightFormat';
 import { AIRCRAFT_CONFIGS, convertWeight } from './AircraftData';
 import { aircraftPlan, deriveCeiling } from './PayloadPlanner';
 import type { WeightUnit } from './PayloadPlanner';
@@ -80,7 +81,8 @@ export const parseSimBriefData = (data) => {
 
   return {
     simbrief_ofp_id: general.ofp_id || '',
-    flight_number: general.flight_number || `${general.icao_airline || 'GTI'}${Math.floor(Math.random() * 9000 + 1000)}`,
+    flight_number: fullFlightNumber(general.icao_airline, general.flight_number) || `${general.icao_airline || 'GTI'}${Math.floor(Math.random() * 9000 + 1000)}`,
+    registration: String(aircraft.reg || '').trim().toUpperCase(),
     origin: origin.icao_code || '',
     origin_name: origin.name || '',
     destination: destination.icao_code || '',

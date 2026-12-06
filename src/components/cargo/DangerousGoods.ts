@@ -167,12 +167,35 @@ const shareOf = (entry: DgEntry, category: string): [number, number] => {
   return (entry.paxLimit === null ? SHARE.batteryLoose : SHARE.batteryInEquipment) as [number, number];
 };
 
-/** What a ULD of `weight` kg holds of this entry: whole packages, never above the per-package limit. */
-export const makeDgLine = (entry: DgEntry, category: string, weight: number, rng: Rng): DgLine => {
+/**
+ * Cargo Aircraft Only packages must be stowed where the crew can see and reach them, which on a
+ * freighter means the main deck, not a lower hold or the bulk compartment. The regulations leave
+ * a few kinds of package out of that: Class 3 packing group III without a subsidiary risk,
+ * Division 6.1, Division 6.2, Class 7 and Class 9. (Summary of the DGR rule: check it against the
+ * current edition.)
+ */
+export const accessExempt = (line: Pick<DgLine, 'hazClass' | 'pg' | 'subRisk'>): boolean => {
+  if (['6.1', '6.2', '7', '9'].includes(line.hazClass)) return true;
+  return line.hazClass === '3' && line.pg === 'III' && !(line.subRisk && line.subRisk.length > 0);
+};
+
+/** Must this line be where it can be seen and reached? */
+export const needsAccess = (line: Pick<DgLine, 'cao' | 'hazClass' | 'pg' | 'subRisk'>): boolean =>
+  line.cao && !accessExempt(line);
+
+/**
+ * What a ULD of `weight` kg holds of this entry: whole packages, never above the per-package limit.
+ * `accessible` says whether the ULD sits where crew can reach it (the main deck). Anywhere else a
+ * package that has to be reachable is not allowed, so the shipper is taken to have packed it in
+ * passenger-aircraft sizes, which need no access (when the entry allows those at all).
+ */
+export const makeDgLine = (entry: DgEntry, category: string, weight: number, rng: Rng, accessible = true): DgLine => {
   const [lo, hi] = shareOf(entry, category);
   const target = Math.max(1, weight * (lo + rng.next() * (hi - lo)));
 
-  const sizes = SIZES[entry.unit].filter(s => s <= entry.caoLimit && s <= TYPICAL_MAX[entry.unit] && s <= target);
+  const exempt = accessExempt({ hazClass: entry.hazClass, pg: entry.pg, subRisk: entry.subRisk });
+  const packLimit = !accessible && !exempt && entry.paxLimit !== null ? entry.paxLimit : entry.caoLimit;
+  const sizes = SIZES[entry.unit].filter(s => s <= packLimit && s <= TYPICAL_MAX[entry.unit] && s <= target);
   const netPerPackage = sizes.length > 0 ? rng.pick(sizes.slice(-3)) : 1;
   const packages = Math.max(1, Math.round(target / netPerPackage));
   const cao = entry.paxLimit === null || netPerPackage > entry.paxLimit;

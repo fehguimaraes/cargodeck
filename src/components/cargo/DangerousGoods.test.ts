@@ -167,7 +167,7 @@ describe('the dgSegregation rule', () => {
   });
 
   it('does not judge ULDs in different sections as neighbours', () => {
-    const lower = { ...uld('B', '11P', line('UN1479-II')), section: 'forwardHold' };
+    const lower = { ...uld('B', '11L', line('UN1479-II')), section: 'forwardHold' };
     expect(run([uld('A', '5L', line('UN1263-II')), lower])).toBeUndefined();
   });
 

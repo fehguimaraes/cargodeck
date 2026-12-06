@@ -1,12 +1,14 @@
 import React from 'react';
 import { formatWeight, convertWeight } from './AircraftData';
-import { format } from 'date-fns';
+import { utcStamp, documentDate } from './FlightFormat';
 import { buildNotocItems, SEGREGATION_NOTE } from './DangerousGoods';
+import { buildSegregationReport } from './SegregationReport';
+import { getAircraftConfig } from './AircraftData';
 
 export default function NOTOCDocument({ flightData, cargoData, manifestNumber, displayUnit = 'KG' }) {
   if (!flightData || !cargoData || !cargoData.notocRequired) return null;
 
-  const currentDate = format(new Date(), 'dd MMM yyyy HH:mm');
+  const currentDate = `${utcStamp(new Date())}Z`;
 
   // Read from the ULDs as they are now, so a ULD that was moved shows its new position.
   // Manifests saved before dangerous goods had real data only have the old flat list.
@@ -14,6 +16,7 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
   const items = live.length > 0 ? live : (cargoData.notocItems || []);
   const legacy = live.length === 0 && items.length > 0;
   const animals = (cargoData.ulds || []).filter(u => u.category === 'live_animals');
+  const segregation = buildSegregationReport(cargoData.ulds || [], getAircraftConfig(flightData.aircraft_type));
   const notes = [...new Set(live.filter(i => i.note).map(i => `${i.un_number}: ${i.note}`))];
 
   return (
@@ -46,7 +49,7 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
         </div>
         <div className="border border-black p-2">
           <p className="text-gray-600">DATE</p>
-          <p className="font-bold text-lg">{format(new Date(), 'dd MMM yyyy')}</p>
+          <p className="font-bold text-lg">{documentDate(flightData)}</p>
         </div>
       </div>
 
@@ -112,13 +115,49 @@ export default function NOTOCDocument({ flightData, cargoData, manifestNumber, d
         </div>
       )}
 
+      {/* Segregation, pair by pair */}
+      {!legacy && (
+        <div className="border border-black p-3 mb-4 text-xs">
+          <h2 className="font-bold mb-2 border-b border-black pb-1">SEGREGATION CHECK</h2>
+          {segregation.rows.length > 0 ? (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-black">
+                  <th className="text-left p-1">ULD / POS</th>
+                  <th className="text-left p-1">ULD / POS</th>
+                  <th className="text-left p-1">LABELS</th>
+                  <th className="text-left p-1">PLACEMENT</th>
+                  <th className="text-left p-1">RESULT</th>
+                </tr>
+              </thead>
+              <tbody>
+                {segregation.rows.map((row, i) => (
+                  <tr key={i} className="border-b border-gray-300">
+                    <td className="p-1">{row.a} / {row.posA}</td>
+                    <td className="p-1">{row.b} / {row.posB}</td>
+                    <td className="p-1">{row.labels}</td>
+                    <td className="p-1">{row.placement}</td>
+                    <td className={`p-1 font-bold ${row.ok ? '' : 'text-red-700'}`}>{row.ok ? 'OK' : 'CONFLICT'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>No pair of the lines above has labels that must be segregated.</p>
+          )}
+          <p className="mt-2 text-gray-700">
+            Rule: not in the same ULD, not in adjacent rows. {segregation.unrestricted} other pair(s) have no segregation requirement between their labels.
+          </p>
+        </div>
+      )}
+
       {/* Handling Instructions */}
       <div className="border border-black p-3 mb-4">
         <h2 className="font-bold mb-2 border-b border-black pb-1">HANDLING INSTRUCTIONS</h2>
         <ul className="text-xs space-y-1">
-          <li>• CAO: package bears the Cargo Aircraft Only label; loaded where it can be seen and reached</li>
+          <li>• CAO: package bears the Cargo Aircraft Only label; loaded where it can be seen and reached (main deck). Exempt: Class 3 PG III without subsidiary risk, 6.1, 6.2, 7 and 9</li>
           <li>• All dangerous goods properly packaged, marked, and labeled per IATA DGR</li>
-          <li>• Segregation checked between all lines above (simulation: {SEGREGATION_NOTE})</li>
+          <li>• Segregation checked pair by pair above (simulation: {SEGREGATION_NOTE})</li>
           <li>• Emergency response information available in cockpit (ERG = emergency response drill code)</li>
           <li>• Cargo area fire suppression system operational</li>
         </ul>

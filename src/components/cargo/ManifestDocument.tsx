@@ -1,13 +1,12 @@
 import React from 'react';
 import { formatWeight, convertWeight } from './AircraftData';
-import { format } from 'date-fns';
+import { utcStamp, formatEtd, formatDuration, documentDate } from './FlightFormat';
 import { partLabel } from './ShipmentInfo';
 
 export default function ManifestDocument({ flightData, cargoData, manifestNumber, displayUnit = 'KG' }) {
   if (!flightData || !cargoData) return null;
 
-  const currentDate = format(new Date(), 'dd MMM yyyy HH:mm');
-  const zulu = format(new Date(), "HH:mm'Z'");
+  const currentDate = utcStamp(new Date());
 
   return (
     <div className="bg-white text-black p-8 font-mono text-sm min-h-[800px]" id="manifest-document">
@@ -37,7 +36,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
               </tr>
               <tr>
                 <td className="font-bold pr-4">DATE:</td>
-                <td>{format(new Date(), 'dd MMM yyyy')}</td>
+                <td>{documentDate(flightData)}</td>
               </tr>
               <tr>
                 <td className="font-bold pr-4">AIRCRAFT:</td>
@@ -45,7 +44,7 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
               </tr>
               <tr>
                 <td className="font-bold pr-4">REGISTRATION:</td>
-                <td>N/A - SIMULATION</td>
+                <td>{flightData.registration || 'N/A - SIMULATION'}</td>
               </tr>
             </tbody>
           </table>
@@ -63,11 +62,11 @@ export default function ManifestDocument({ flightData, cargoData, manifestNumber
               </tr>
               <tr>
                 <td className="font-bold pr-4">ETD:</td>
-                <td>{flightData.departure_time || 'N/A'}</td>
+                <td>{formatEtd(flightData.departure_time) || 'N/A'}</td>
               </tr>
               <tr>
                 <td className="font-bold pr-4">FLIGHT TIME:</td>
-                <td>{flightData.flight_time || 'N/A'}</td>
+                <td>{formatDuration(flightData.flight_time) || 'N/A'}</td>
               </tr>
             </tbody>
           </table>

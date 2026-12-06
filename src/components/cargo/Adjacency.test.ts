@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AIRCRAFT_CONFIGS } from './AircraftData';
-import { arePositionsAdjacent, areUldsAdjacent } from './Adjacency';
+import { arePositionsAdjacent, areUldsAdjacent, positionDistance } from './Adjacency';
 import { validateCargoLoad } from './ValidationEngine';
 
 const b777 = AIRCRAFT_CONFIGS['B77F'];
@@ -30,19 +30,31 @@ describe('main deck (side-paired rows)', () => {
   });
 });
 
-describe('lower holds (single file)', () => {
-  const hold = b777.sections.forwardHold; // 11P 12P 13P 14P 21P 22P 23P 24P
+describe('lower holds (rows of two half-width positions)', () => {
+  const hold = b777.sections.forwardHold; // rows 11 12 13 14 21 22 23 24, each with an L and an R
 
-  it('treats consecutive positions as adjacent, even across the 14P -> 21P numbering jump', () => {
-    expect(arePositionsAdjacent(hold, '11P', '12P')).toBe(true);
-    expect(arePositionsAdjacent(hold, '14P', '21P')).toBe(true);
-    expect(arePositionsAdjacent(hold, '21P', '14P')).toBe(true);
+  it('treats the other side of the same row, and the next row, as adjacent', () => {
+    expect(arePositionsAdjacent(hold, '11L', '11R')).toBe(true);
+    expect(arePositionsAdjacent(hold, '11L', '12L')).toBe(true);
+    expect(arePositionsAdjacent(hold, '11L', '12R')).toBe(true);
   });
 
-  it('does not treat positions that merely look close as adjacent', () => {
-    expect(arePositionsAdjacent(hold, '12P', '21P')).toBe(false);
-    expect(arePositionsAdjacent(hold, '11P', '13P')).toBe(false);
-    expect(arePositionsAdjacent(hold, '11P', '24P')).toBe(false);
+  it('treats consecutive rows as adjacent even across the 14 -> 21 numbering jump', () => {
+    expect(arePositionsAdjacent(hold, '14L', '21L')).toBe(true);
+    expect(arePositionsAdjacent(hold, '21R', '14L')).toBe(true);
+  });
+
+  it('does not treat rows that merely look close as adjacent', () => {
+    expect(arePositionsAdjacent(hold, '12L', '21L')).toBe(false);
+    expect(arePositionsAdjacent(hold, '11L', '13L')).toBe(false);
+    expect(arePositionsAdjacent(hold, '11L', '24R')).toBe(false);
+  });
+
+  it('says how many positions apart two ULDs are', () => {
+    expect(positionDistance(hold, '22L', '22R')).toBe(0);
+    expect(positionDistance(hold, '22L', '24R')).toBe(2);
+    expect(positionDistance(hold, '21L', '24L')).toBe(3);
+    expect(positionDistance(hold, '22L', '99L')).toBeNull();
   });
 });
 
@@ -53,30 +65,44 @@ describe('edge cases', () => {
   });
 
   it('ignores positions that are not in the section', () => {
-    expect(arePositionsAdjacent(b777.sections.forwardHold, '11P', '99P')).toBe(false);
+    expect(arePositionsAdjacent(b777.sections.forwardHold, '11L', '99L')).toBe(false);
     expect(arePositionsAdjacent(b777.sections.mainDeck, '5L', '99R')).toBe(false);
-    expect(arePositionsAdjacent(undefined, '11P', '12P')).toBe(false);
+    expect(arePositionsAdjacent(undefined, '11L', '12L')).toBe(false);
   });
 
   it('never makes ULDs of different sections adjacent', () => {
-    const fwd = { section: 'forwardHold', position: '14P' };
-    const aft = { section: 'aftHold', position: '31P' };
+    const fwd = { section: 'forwardHold', position: '14L' };
+    const aft = { section: 'aftHold', position: '31L' };
     expect(areUldsAdjacent(b777, fwd, aft)).toBe(false);
   });
 });
 
 describe('every aircraft', () => {
   for (const [code, config] of Object.entries(AIRCRAFT_CONFIGS)) {
-    it(`${code}: hold neighbours are exactly the consecutive positions`, () => {
+    it(`${code}: hold neighbours are the same or consecutive rows`, () => {
       for (const key of ['forwardHold', 'aftHold']) {
         const section = config.sections[key];
         if (!section) continue;
-        section.positions.forEach((a, i) => {
-          section.positions.forEach((b, j) => {
-            expect(arePositionsAdjacent(section, a, b), `${code} ${key} ${a}/${b}`).toBe(Math.abs(i - j) === 1);
+        const rows = [...new Set<string>(section.positions.map(p => p.replace(/\D/g, '')))];
+        const row = (p: string) => rows.indexOf(p.replace(/\D/g, ''));
+        section.positions.forEach(a => {
+          section.positions.forEach(b => {
+            const expected = a !== b && Math.abs(row(a) - row(b)) <= 1;
+            expect(arePositionsAdjacent(section, a, b), `${code} ${key} ${a}/${b}`).toBe(expected);
           });
         });
       }
+    });
+
+    it(`${code}: holds take containers and refrigerated containers only, in half-width positions`, () => {
+      for (const key of ['forwardHold', 'aftHold']) {
+        const section = config.sections[key];
+        if (!section) continue;
+        for (const p of section.positions) expect(p, `${code} ${key}`).toMatch(/^\d+[LR]$/);
+        expect(section.uldTypes).not.toContain('LD7');
+        expect(section.uldTypes).toContain('RKN');
+      }
+      expect(config.sections.mainDeck.uldTypes).toContain('RAP');
     });
 
     it(`${code}: main deck neighbours are the same or consecutive rows`, () => {
@@ -108,12 +134,12 @@ describe('cold chain rule uses the aircraft layout', () => {
   const electronics = (id, section, position) => uld(id, section, position, { category: 'electronics' });
   const flagged = (ulds) => validateCargoLoad(ulds, { aircraftConfig: b777 }).infos.some(i => i.ruleId === 'coldChainProximity');
 
-  it('flags neighbours across the 14P -> 21P jump', () => {
-    expect(flagged([cold('C', 'forwardHold', '14P'), electronics('E', 'forwardHold', '21P')])).toBe(true);
+  it('flags neighbours across the 14 -> 21 jump', () => {
+    expect(flagged([cold('C', 'forwardHold', '14L'), electronics('E', 'forwardHold', '21L')])).toBe(true);
   });
 
   it('no longer flags positions that only look close', () => {
-    expect(flagged([cold('C', 'forwardHold', '12P'), electronics('E', 'forwardHold', '21P')])).toBe(false);
+    expect(flagged([cold('C', 'forwardHold', '12L'), electronics('E', 'forwardHold', '21L')])).toBe(false);
   });
 
   it('flags a diagonal neighbour on the main deck', () => {
@@ -121,7 +147,7 @@ describe('cold chain rule uses the aircraft layout', () => {
   });
 
   it('stays quiet when no aircraft layout is available', () => {
-    const res = validateCargoLoad([cold('C', 'forwardHold', '11P'), electronics('E', 'forwardHold', '12P')]);
+    const res = validateCargoLoad([cold('C', 'forwardHold', '11L'), electronics('E', 'forwardHold', '12L')]);
     expect(res.infos.some(i => i.ruleId === 'coldChainProximity')).toBe(false);
   });
 });

@@ -29,26 +29,26 @@ describe('checkFit', () => {
   });
 
   it('rejects ULDs heavier than the per-ULD section limit', () => {
-    const heavy = make('A', 'forwardHold', '11P', { weight: 1600 });
+    const heavy = make('A', 'forwardHold', '11L', { weight: 1600 });
     const res = checkFit(heavy, 'aftHold', config);
     expect(res.ok).toBe(false);
     expect(res.reason).toMatch(/per-ULD limit/);
   });
 
   it('accepts a compatible section', () => {
-    expect(checkFit(make('A', 'forwardHold', '11P'), 'aftHold', config)).toEqual({ ok: true });
+    expect(checkFit(make('A', 'forwardHold', '11L'), 'aftHold', config)).toEqual({ ok: true });
   });
 });
 
 describe('slot options', () => {
-  const ulds = [make('A', 'forwardHold', '11P'), make('B', 'aftHold', '31P')];
+  const ulds = [make('A', 'forwardHold', '11L'), make('B', 'aftHold', '31L')];
 
   it('lists occupants and marks the current slot', () => {
     const opts = getSlotOptions(ulds[0], 'aftHold', ulds, config);
-    expect(opts.find(o => o.position === '31P').occupant.uld_id).toBe('B');
-    expect(opts.find(o => o.position === '32P').occupant).toBeNull();
+    expect(opts.find(o => o.position === '31L').occupant.uld_id).toBe('B');
+    expect(opts.find(o => o.position === '32L').occupant).toBeNull();
     const same = getSlotOptions(ulds[0], 'forwardHold', ulds, config);
-    expect(same.find(o => o.position === '11P').isCurrent).toBe(true);
+    expect(same.find(o => o.position === '11L').isCurrent).toBe(true);
   });
 
   it('disables every slot of an incompatible section', () => {
@@ -58,7 +58,7 @@ describe('slot options', () => {
 
   it('disables a swap when the occupant would not fit the slot being vacated', () => {
     // main deck PMC cannot go to the hold, so swapping with it from a hold slot is impossible
-    const mover = make('A', 'forwardHold', '11P');
+    const mover = make('A', 'forwardHold', '11L');
     const pmc = make('P', 'mainDeck', '1L');
     const opts = getSlotOptions(mover, 'mainDeck', [mover, pmc], config);
     expect(opts.every(o => !o.available)).toBe(true);
@@ -66,15 +66,15 @@ describe('slot options', () => {
 
   it('lets an over-limit ULD be moved within its own section', () => {
     // the generator can produce e.g. LD7s above the section limit; editing them in place must work
-    const heavy = make('H', 'forwardHold', '11P', { weight: 2500 });
+    const heavy = make('H', 'forwardHold', '11L', { weight: 2500 });
     const opts = getSlotOptions(heavy, 'forwardHold', [heavy], config);
-    expect(opts.find(o => o.position === '12P').available).toBe(true);
+    expect(opts.find(o => o.position === '12L').available).toBe(true);
     // ...but it cannot cross into a section whose limit it exceeds
     expect(getSlotOptions(heavy, 'aftHold', [heavy], config).every(o => !o.available)).toBe(true);
   });
 
   it('prefers a free position when changing section', () => {
-    expect(pickDefaultPosition(ulds[0], 'aftHold', ulds, config)).toBe('32P');
+    expect(pickDefaultPosition(ulds[0], 'aftHold', ulds, config)).toBe('31R');
   });
 
   it('exposes unavailable sections with a reason', () => {
@@ -86,11 +86,11 @@ describe('slot options', () => {
 
 describe('planMove', () => {
   it('fixes AVI/DG in the same section by moving one of them', () => {
-    const ulds = [dg('DG1', 'forwardHold', '11P'), avi('AV1', 'forwardHold', '12P')];
+    const ulds = [dg('DG1', 'forwardHold', '11L'), avi('AV1', 'forwardHold', '12L')];
     const before = evaluateLoad(ulds, config).validation;
     expect(before.warnings.map(w => w.ruleId)).toContain('aviDgSeparation');
 
-    const plan = planMove(ulds, { ...ulds[1], section: 'aftHold', position: '31P' }, AC);
+    const plan = planMove(ulds, { ...ulds[1], section: 'aftHold', position: '31L' }, AC);
     expect(plan.ok).toBe(true);
     expect(plan.diff.resolved.map(i => i.ruleId)).toContain('aviDgSeparation');
     expect(plan.diff.introduced).toHaveLength(0);
@@ -98,10 +98,10 @@ describe('planMove', () => {
   });
 
   it('swaps with the occupant of the target slot', () => {
-    const ulds = [dg('DG1', 'forwardHold', '11P'), make('B', 'aftHold', '31P')];
-    const plan = planMove(ulds, { ...ulds[0], section: 'aftHold', position: '31P' }, AC);
+    const ulds = [dg('DG1', 'forwardHold', '11L'), make('B', 'aftHold', '31L')];
+    const plan = planMove(ulds, { ...ulds[0], section: 'aftHold', position: '31L' }, AC);
     expect(plan.ok).toBe(true);
-    expect(plan.swapped).toMatchObject({ uld_id: 'B', section: 'forwardHold', position: '11P' });
+    expect(plan.swapped).toMatchObject({ uld_id: 'B', section: 'forwardHold', position: '11L' });
     expect(plan.updates.map(u => u.uld_id)).toEqual(['DG1', 'B']);
     // no two ULDs share a slot afterwards
     const slots = plan.nextUlds.map(u => `${u.section}:${u.position}`);
@@ -109,42 +109,42 @@ describe('planMove', () => {
   });
 
   it('reports a warning the move would create', () => {
-    const ulds = [dg('DG1', 'forwardHold', '11P'), avi('AV1', 'aftHold', '31P')];
-    const plan = planMove(ulds, { ...ulds[0], section: 'aftHold', position: '32P' }, AC);
+    const ulds = [dg('DG1', 'forwardHold', '11L'), avi('AV1', 'aftHold', '31L')];
+    const plan = planMove(ulds, { ...ulds[0], section: 'aftHold', position: '32L' }, AC);
     expect(plan.ok).toBe(true);
     expect(plan.diff.introduced.map(i => i.ruleId)).toContain('aviDgSeparation');
   });
 
   it('refuses incompatible moves', () => {
-    const ulds = [make('A', 'forwardHold', '11P')];
+    const ulds = [make('A', 'forwardHold', '11L')];
     const plan = planMove(ulds, { ...ulds[0], section: 'mainDeck', position: '1L' }, AC);
     expect(plan.ok).toBe(false);
     expect(plan.error).toMatch(/not accepted/);
   });
 
   it('refuses a swap whose partner would not fit the vacated section', () => {
-    const mover = make('A', 'forwardHold', '11P');
-    const overweight = make('B', 'aftHold', '31P', { weight: 1700 });
-    const plan = planMove([mover, overweight], { ...mover, section: 'aftHold', position: '31P' }, AC);
+    const mover = make('A', 'forwardHold', '11L');
+    const overweight = make('B', 'aftHold', '31L', { weight: 1700 });
+    const plan = planMove([mover, overweight], { ...mover, section: 'aftHold', position: '31L' }, AC);
     expect(plan.ok).toBe(false);
     expect(plan.error).toMatch(/Cannot swap with B/);
   });
 
   it('allows saving an over-limit ULD that stays in its slot', () => {
-    const heavy = make('H', 'forwardHold', '11P', { weight: 2500 });
+    const heavy = make('H', 'forwardHold', '11L', { weight: 2500 });
     expect(planMove([heavy], { ...heavy, cargo_description: 'x' }, AC).ok).toBe(true);
   });
 
   it('refuses a position that does not exist in the section', () => {
-    const ulds = [make('A', 'forwardHold', '11P')];
+    const ulds = [make('A', 'forwardHold', '11L')];
     const plan = planMove(ulds, { ...ulds[0], position: '99Z' }, AC);
     expect(plan.ok).toBe(false);
   });
 
   it('does not touch the input list', () => {
-    const ulds = [dg('DG1', 'forwardHold', '11P'), make('B', 'aftHold', '31P')];
+    const ulds = [dg('DG1', 'forwardHold', '11L'), make('B', 'aftHold', '31L')];
     const snapshot = JSON.stringify(ulds);
-    planMove(ulds, { ...ulds[0], section: 'aftHold', position: '31P' }, AC);
+    planMove(ulds, { ...ulds[0], section: 'aftHold', position: '31L' }, AC);
     expect(JSON.stringify(ulds)).toBe(snapshot);
   });
 });

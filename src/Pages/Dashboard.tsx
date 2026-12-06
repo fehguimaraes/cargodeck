@@ -123,7 +123,7 @@ export default function Dashboard() {
         scenario: scenario,
         origin: flightData.origin,
         destination: flightData.destination,
-        occupiedPositions: lockedUlds.map(u => u.position),
+        occupiedPositions: lockedUlds.map(u => `${u.section}:${u.position}`),
         seed
       });
       

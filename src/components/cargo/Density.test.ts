@@ -67,15 +67,15 @@ describe('weight follows volume', () => {
       for (const share of [0.4, 0.8, 1]) {
         const cargo = run(type, share, 1);
         expect(cargo.totalWeight, `${type} ${share}`).toBeLessThanOrEqual(AIRCRAFT_CONFIGS[type].maxPayload * share + 1);
-        const spots = cargo.ulds.map(u => u.position).filter(p => p !== 'BULK');
+        const spots = cargo.ulds.filter(u => u.position !== 'BULK').map(u => `${u.section}:${u.position}`);
         expect(new Set(spots).size).toBe(spots.length);
       }
     }
   });
 
   it('leaves locked positions alone', () => {
-    const free = run('B77F', 0.6, 3, { occupiedPositions: ['1L', '1R', '2L', 'BULK'] });
-    for (const u of free.ulds) expect(['1L', '1R', '2L', 'BULK']).not.toContain(u.position);
+    const free = run('B77F', 0.6, 3, { occupiedPositions: ['mainDeck:1L', 'mainDeck:1R', 'mainDeck:2L', 'bulk:BULK'] });
+    for (const u of free.ulds) expect(['mainDeck:1L', 'mainDeck:1R', 'mainDeck:2L', 'bulk:BULK']).not.toContain(`${u.section}:${u.position}`);
     expect(free.ulds.length).toBeGreaterThan(10);
   });
 });
