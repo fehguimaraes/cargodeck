@@ -2,8 +2,9 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plane } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
+import PositionMap from './PositionMap';
 
-export default function AircraftDiagram({ cargoData, displayUnit = 'KG' }) {
+export default function AircraftDiagram({ cargoData, flightData = null, displayUnit = 'KG' }) {
   if (!cargoData || !cargoData.sectionWeights) return null;
 
   const sections = cargoData.sectionWeights;
@@ -24,119 +25,8 @@ export default function AircraftDiagram({ cargoData, displayUnit = 'KG' }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {/* Simplified top-down aircraft view */}
         <div className="relative">
-          {/* Aircraft outline - top-down view */}
-          <svg viewBox="0 0 400 180" className="w-full h-auto">
-            {/* Fuselage */}
-            <path
-              d="M 30 90 Q 15 90 15 90 L 30 78 L 360 78 L 360 102 L 30 102 Q 15 90 30 78 Z"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            
-            {/* Nose cone */}
-            <path
-              d="M 30 78 Q 5 90 30 102"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            
-            {/* Tail fin (vertical stabilizer) */}
-            <path
-              d="M 360 78 L 385 65 L 390 65 L 390 115 L 385 115 L 360 102"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            
-            {/* Wings - swept back properly */}
-            <path
-              d="M 120 78 L 180 20 L 220 20 L 180 78"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            <path
-              d="M 120 102 L 180 160 L 220 160 L 180 102"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="2"
-            />
-            
-            {/* Horizontal Stabilizer - swept back */}
-            <path
-              d="M 350 78 L 375 55 L 390 55 L 370 78"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M 350 102 L 375 125 L 390 125 L 370 102"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="1.5"
-            />
-            
-            {/* Cargo Sections */}
-            {/* Forward Hold */}
-            <rect
-              x="70"
-              y="78"
-              width="60"
-              height="24"
-              rx="2"
-              className={`${getUtilColor(sections.forwardHold?.utilization || 0)} opacity-60`}
-            />
-            <text x="100" y="93" textAnchor="middle" className="fill-white text-xs font-medium">
-              FWD
-            </text>
-            
-            {/* Main Deck */}
-            <rect
-              x="140"
-              y="78"
-              width="140"
-              height="24"
-              rx="2"
-              className={`${getUtilColor(sections.mainDeck?.utilization || 0)} opacity-60`}
-            />
-            <text x="210" y="93" textAnchor="middle" className="fill-white text-xs font-medium">
-              MAIN DECK
-            </text>
-            
-            {/* Aft Hold */}
-            <rect
-              x="290"
-              y="78"
-              width="50"
-              height="24"
-              rx="2"
-              className={`${getUtilColor(sections.aftHold?.utilization || 0)} opacity-60`}
-            />
-            <text x="315" y="93" textAnchor="middle" className="fill-white text-xs font-medium">
-              AFT
-            </text>
-            
-            {/* Bulk */}
-            {sections.bulk && (
-              <>
-                <rect
-                  x="345"
-                  y="82"
-                  width="20"
-                  height="16"
-                  rx="2"
-                  className={`${getUtilColor(sections.bulk?.utilization || 0)} opacity-60`}
-                />
-                <text x="355" y="93" textAnchor="middle" className="fill-white text-[8px] font-medium">
-                  BLK
-                </text>
-              </>
-            )}
-          </svg>
+          <PositionMap flightData={flightData} cargoData={cargoData} displayUnit={displayUnit} />
           
           {/* Legend */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
