@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { FileText, Download, Printer, ChevronDown, AlertTriangle, Loader2 } from 'lucide-react';
 import ManifestDocument from './ManifestDocument';
 import NOTOCDocument from './NOTOCDocument';
+import { renderManifest, renderNotoc } from './TextDocuments';
 
 interface DocumentExportProps {
   flightData: { number: string; aircraft: string; departure: string; destination: string; date: string };
@@ -30,9 +31,8 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     // Create a new window with the document
     const printWindow = window.open('', '_blank');
     
-    const documentContent = previewType === 'manifest' 
-      ? document.getElementById('manifest-document')?.outerHTML
-      : document.getElementById('notoc-document')?.outerHTML;
+    const escape = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const documentContent = `<pre>${escape(currentText())}</pre>`;
     
     printWindow.document.write(`
       <!DOCTYPE html>
@@ -42,6 +42,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
           <style>
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { font-family: 'Courier New', monospace; font-size: 11px; }
+            pre { white-space: pre; }
             @media print {
               body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
             }
@@ -61,10 +62,20 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     }, 500);
   };
 
-  const copyToClipboard = async () => {
-    const textContent = generatePlainTextManifest(flightData, cargoData, manifestNumber, displayUnit);
-    await navigator.clipboard.writeText(textContent);
-    alert('Manifest copied to clipboard');
+  const currentText = () => (previewType === 'notoc' ? renderNotoc : renderManifest)({ flightData, cargoData, manifestNumber, unit: displayUnit });
+
+  const copyText = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text);
+    alert(`${label} copied to clipboard`);
+  };
+
+  const download = () => {
+    const blob = new Blob([currentText()], { type: 'text/plain;charset=us-ascii' });
+    const a = window.document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${previewType === 'notoc' ? 'NOTOC' : 'MANIFEST'}-${manifestNumber || 'CARGODECK'}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
   return (
@@ -97,22 +108,36 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
           )}
           
           <DropdownMenuItem 
-            onClick={copyToClipboard}
+            onClick={() => copyText(renderManifest({ flightData, cargoData, manifestNumber, unit: displayUnit }), 'Manifest')}
             className="text-white hover:bg-slate-700 cursor-pointer"
           >
             <Download className="w-4 h-4 mr-2" />
-            Copy to Clipboard
+            Copy Manifest
           </DropdownMenuItem>
+          {cargoData?.notocRequired && (
+            <DropdownMenuItem 
+              onClick={() => copyText(renderNotoc({ flightData, cargoData, manifestNumber, unit: displayUnit }), 'NOTOC')}
+              className="text-white hover:bg-slate-700 cursor-pointer"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Copy NOTOC
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-slate-900 border-slate-700">
           <DialogHeader>
             <DialogTitle className="text-white flex items-center justify-between">
               <span>
                 {previewType === 'manifest' ? 'Cargo Manifest' : 'NOTOC'} - {manifestNumber}
               </span>
+              <span className="flex gap-2">
+              <Button onClick={download} variant="outline" className="border-slate-600 text-black">
+                <Download className="w-4 h-4 mr-2" />
+                .txt
+              </Button>
               <Button 
                 onClick={handlePrint} 
                 variant="outline" 
@@ -126,6 +151,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
                 )}
                 Print
               </Button>
+              </span>
             </DialogTitle>
           </DialogHeader>
           
@@ -150,43 +176,4 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
       </Dialog>
     </>
   );
-}
-
-// Generate plain text version for clipboard
-function generatePlainTextManifest(flightData, cargoData, manifestNumber, displayUnit) {
-  const lines = [];
-  const divider = '='.repeat(60);
-  
-  lines.push(divider);
-  lines.push('CARGO MANIFEST - SIMULATION DOCUMENT');
-  lines.push(`Manifest: ${manifestNumber}`);
-  if (cargoData.seed) lines.push(`Seed: ${cargoData.seed}`);
-  lines.push(divider);
-  lines.push('');
-  lines.push(`Flight: ${flightData.flight_number}`);
-  lines.push(`Route: ${flightData.origin} → ${flightData.destination}`);
-  lines.push(`Aircraft: ${flightData.aircraft_type}`);
-  lines.push('');
-  lines.push(divider);
-  lines.push('LOAD SUMMARY');
-  lines.push(divider);
-  lines.push(`Total Cargo: ${Math.round(cargoData.totalWeight).toLocaleString()} ${displayUnit}`);
-  lines.push(`ULD Count: ${cargoData.ulds.length}`);
-  lines.push(`Utilization: ${cargoData.payloadUtilization}%`);
-  lines.push(`Est. CG: ${cargoData.cgPosition}% MAC`);
-  lines.push('');
-  lines.push(divider);
-  lines.push('ULD MANIFEST');
-  lines.push(divider);
-  
-  cargoData.ulds.forEach(uld => {
-    lines.push(`${uld.uld_id.padEnd(12)} ${uld.position.padEnd(6)} ${String(Math.round(uld.weight)).padStart(6)} ${displayUnit}  ${uld.cargo_description}`);
-  });
-  
-  lines.push('');
-  lines.push(divider);
-  lines.push('SIMULATION DOCUMENT - NOT FOR REAL OPERATIONS');
-  lines.push(divider);
-  
-  return lines.join('\n');
 }
