@@ -17,6 +17,7 @@ import ManualFlightEntry from '@/components/cargo/ManualFlightEntry';
 import FlightInfoCard from '@/components/cargo/FlightInfoCard';
 import CargoConfigPanel from '@/components/cargo/CargoConfigPanel';
 import PayloadUtilization from '@/components/cargo/PayloadUtilization';
+import { operatorOf } from '@/components/cargo/ULDOwners';
 import AircraftDiagram from '@/components/cargo/AircraftDiagram';
 import EditableULDList from '@/components/cargo/EditableULDList';
 import DispatcherRemarks from '@/components/cargo/DispatcherRemarks';
@@ -124,6 +125,7 @@ export default function Dashboard() {
         origin: flightData.origin,
         destination: flightData.destination,
         occupiedPositions: lockedUlds.map(u => `${u.section}:${u.position}`),
+        operator: operatorOf(flightData),
         seed
       });
       
