@@ -1,5 +1,6 @@
 // Cargo generation logic - distributes payload into ULDs across aircraft sections
 
+import { makeUldId, pickOwner } from './ULDOwners';
 import { getAircraftConfig, ULD_TYPES, uldVolume, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES, getRandomDescription } from './CargoCategories';
 import { FILL, PIECE_JITTER, requiredDensity, densityFit, sampleDensity } from './Density';
@@ -30,7 +31,8 @@ export const generateCargoLoad = ({
   origin = '',
   destination = '',
   seed = undefined,
-  occupiedPositions = []
+  occupiedPositions = [],
+  operator = ''
 }: {
   aircraftType: string;
   totalPayload: number;
@@ -46,6 +48,8 @@ export const generateCargoLoad = ({
   seed?: string;
   /** positions that already hold a ULD (locked ones), as `section:position`: nothing is generated there */
   occupiedPositions?: string[];
+  /** ICAO designator of the operating airline ("AZG"): most of the ULDs carry its owner code */
+  operator?: string;
 }) => {
   const config = getAircraftConfig(aircraftType);
   const manifestSeed = seed ?? newSeed();
@@ -59,7 +63,7 @@ export const generateCargoLoad = ({
   const effectivePayload = Math.min(payloadKg, config.maxPayload);
   
   const ulds = [];
-  let uldCounter = 1;
+  const usedIds = new Set<string>();
   const occupied = new Set(occupiedPositions);
 
   // A shipment is one air waybill: one commodity, one shipper, one consignee. A big one fills several ULDs.
@@ -231,7 +235,7 @@ export const generateCargoLoad = ({
     const hazmat = dgItems.some(line => line.notoc);
 
     const uld = {
-      uld_id: generateUldId(uldType, uldCounter++, rest),
+      uld_id: makeUldId(uldType, pickOwner(operator, rest), rest, usedIds),
       uld_type: uldType,
       uld_type_name: uldSpec.name,
       position: position,
@@ -380,13 +384,6 @@ export const MAX_SHIPMENT_ULDS: Record<string, number> = {
 /** 1 to the category's maximum, leaning towards small shipments. */
 const shipmentSize = (category: string, rng: Rng) =>
   1 + Math.floor(Math.pow(rng.next(), 1.6) * (MAX_SHIPMENT_ULDS[category] ?? 2));
-
-const generateUldId = (type, counter, rng: Rng) => {
-  const prefix = type === 'BULK' ? 'BLK' : type;
-  const airline = rng.pick(['GTI', 'FDX', 'UPS', 'CLX', 'ABW', 'MAS']);
-  const serial = counter.toString().padStart(4, '0');
-  return `${prefix}${serial}${airline}`;
-};
 
 const calculateCG = (ulds, config) => {
   // Simplified CG calculation based on section weights

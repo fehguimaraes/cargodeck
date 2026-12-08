@@ -82,6 +82,7 @@ export const parseSimBriefData = (data) => {
   return {
     simbrief_ofp_id: general.ofp_id || '',
     flight_number: fullFlightNumber(general.icao_airline, general.flight_number) || `${general.icao_airline || 'GTI'}${Math.floor(Math.random() * 9000 + 1000)}`,
+    airline: String(general.icao_airline || '').trim().toUpperCase(),
     registration: String(aircraft.reg || '').trim().toUpperCase(),
     origin: origin.icao_code || '',
     origin_name: origin.name || '',
