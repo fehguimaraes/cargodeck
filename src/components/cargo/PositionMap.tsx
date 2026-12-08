@@ -43,7 +43,7 @@ const VERDICT_STYLE = {
   same: 'ring-2 ring-slate-300'
 };
 
-function Cell({ sectionKey, cell, unit, editable, dragging, verdict }: any) {
+function Cell({ sectionKey, cell, unit, editable, dragging, verdict, onSelect }: any) {
   const id = `${sectionKey}:${cell.position}`;
   const drag = useDraggable({ id, disabled: !editable || !cell.uld || cell.uld.locked });
   const drop = useDroppable({ id });
@@ -56,6 +56,7 @@ function Cell({ sectionKey, cell, unit, editable, dragging, verdict }: any) {
     + (drop.isOver && verdict && verdict.verdict !== 'invalid' && verdict.verdict !== 'same' ? ' brightness-125' : '');
   const node = (
     <div ref={setRef} {...(canDrag ? { ...drag.listeners, ...drag.attributes } : {})}
+      onClick={() => { if (editable && cell.uld && !dragging && onSelect) onSelect(cell.uld); }}
       data-position={cell.position} data-section={sectionKey} data-state={cell.uld ? 'occupied' : 'empty'} className={style}>
       {cell.position}
     </div>
@@ -72,7 +73,7 @@ function Cell({ sectionKey, cell, unit, editable, dragging, verdict }: any) {
   );
 }
 
-export default function PositionMap({ flightData, cargoData, displayUnit = 'KG', editable = false, onMove = null, enabledRules = null }) {
+export default function PositionMap({ flightData, cargoData, displayUnit = 'KG', editable = false, onMove = null, onSelect = null, enabledRules = null }) {
   const config = getAircraftConfig(flightData?.aircraft_type);
   const ulds = cargoData.ulds || [];
   const sections = buildPositionMap(config, ulds);
@@ -121,7 +122,7 @@ export default function PositionMap({ flightData, cargoData, displayUnit = 'KG',
     <TooltipProvider delayDuration={100}>
       <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => { setActive(null); setVerdicts({}); }}>
       <div className="space-y-3" data-testid="position-map">
-        {editable && <p className="text-xs text-slate-400">Drag a ULD onto a position to move it, or onto another ULD to swap. Green: allowed, amber: swap, dimmed: not allowed.</p>}
+        {editable && <p className="text-xs text-slate-400">Drag a ULD onto a position to move it, or onto another ULD to swap. Green: allowed, amber: swap, dimmed: not allowed. Click a ULD to repack its contents into another unit.</p>}
         {sections.map(section => (
           <div key={section.key}>
             <div className="flex justify-between text-xs text-slate-400 mb-1">
@@ -135,7 +136,7 @@ export default function PositionMap({ flightData, cargoData, displayUnit = 'KG',
                     <div className="grid grid-rows-2 gap-0.5">
                       {column.cells.map(cell => (
                         <Cell key={cell.position} sectionKey={section.key} cell={cell} unit={displayUnit}
-                          editable={editable} dragging={!!active} verdict={verdicts[`${section.key}:${cell.position}`]} />
+                          editable={editable} onSelect={onSelect} dragging={!!active} verdict={verdicts[`${section.key}:${cell.position}`]} />
                       ))}
                     </div>
                   </div>

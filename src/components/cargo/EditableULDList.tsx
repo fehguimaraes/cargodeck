@@ -12,7 +12,7 @@ import {
 import { 
   Package, ChevronDown, Thermometer, AlertTriangle, 
   Building2, MapPin, FileText, Battery, Pencil, Lock,
-  Bird, Gem, Weight, HelpCircle
+  Bird, Gem, Weight, HelpCircle, PackageOpen
 } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
 import ULDEditor from './ULDEditor';
@@ -36,6 +36,7 @@ export default function EditableULDList({
   onUldUpdate,
   aircraftType,
   editMode = false,
+  onRepackRequest = null,
   enabledRules = null
 }) {
   const [expandedUlds, setExpandedUlds] = useState(new Set());
@@ -109,6 +110,7 @@ export default function EditableULDList({
                   isExpanded={expandedUlds.has(uld.uld_id)}
                   onToggle={() => toggleExpand(uld.uld_id)}
                   onEdit={(e) => handleEdit(uld, e)}
+                  onRepack={onRepackRequest ? (e) => { e.stopPropagation(); onRepackRequest(uld); } : null}
                   editMode={editMode}
                 />
               ))}
@@ -132,7 +134,7 @@ export default function EditableULDList({
   );
 }
 
-function EditableULDItem({ uld, displayUnit, isExpanded, onToggle, onEdit, editMode }) {
+function EditableULDItem({ uld, displayUnit, isExpanded, onToggle, onEdit, onRepack = null, editMode }) {
   const displayWeight = displayUnit === 'KG' 
     ? uld.weight 
     : convertWeight(uld.weight, 'KG', displayUnit);
@@ -190,6 +192,18 @@ function EditableULDItem({ uld, displayUnit, isExpanded, onToggle, onEdit, editM
                 <p className="text-xs text-slate-500">{uld.category_code}</p>
               </div>
               
+              {editMode && onRepack && (
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-8 w-8 text-slate-400 hover:text-white"
+                  title="Repack contents into another unit"
+                  aria-label="Repack"
+                  onClick={onRepack}
+                >
+                  <PackageOpen className="w-4 h-4" />
+                </Button>
+              )}
               {editMode && (
                 <Button 
                   variant="ghost" 
