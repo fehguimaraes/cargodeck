@@ -1,5 +1,5 @@
 // Aircraft-specific cargo configurations
-import { PMDG_777F_CG } from './CenterOfGravity';
+import { PMDG_777F_CG, PMDG_777F_ENVELOPE } from './CenterOfGravity';
 // All weights in KG, convert as needed
 //
 // SCOPE: CargoDeck is built around the Boeing 777F. Only aircraft with `listed: true` show up in
@@ -552,6 +552,7 @@ export const ULD_TYPES = {
 };
 
 (AIRCRAFT_CONFIGS.B77F as any).cgModel = PMDG_777F_CG;
+(AIRCRAFT_CONFIGS.B77F as any).cgEnvelope = PMDG_777F_ENVELOPE;
 
 for (const config of Object.values<any>(AIRCRAFT_CONFIGS)) {
   for (const [key, section] of Object.entries<any>(config.sections)) {

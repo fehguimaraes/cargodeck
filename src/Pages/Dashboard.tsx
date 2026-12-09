@@ -35,6 +35,7 @@ import { loadEnabledRules, saveEnabledRules } from '@/components/cargo/RuleSetti
 import ScenarioSelector from '@/components/cargo/ScenarioSelector';
 import { generateCargoLoad, generateManifestNumber } from '@/components/cargo/CargoGenerator';
 import { validateCargoLoad, recalculateCG, recalculateSectionWeights } from '@/components/cargo/ValidationEngine';
+import { cgLimits } from '@/components/cargo/CenterOfGravity';
 import { evaluateLoad } from '@/components/cargo/MoveEngine';
 import { getPreset, getScenario, applyScenarioToRemarks } from '@/components/cargo/ScenarioGenerator';
 import { getAircraftConfig, convertWeight } from '@/components/cargo/AircraftData';
@@ -85,7 +86,7 @@ export default function Dashboard() {
     const live = evaluateLoad(ulds, getAircraftConfig(flightData.aircraft_type), enabledRules);
     return {
       ...plannedCargo, ulds, totalWeight: live.totalWeight, cgPosition: live.cgPosition,
-      sectionWeights: live.sectionWeights, payloadUtilization: live.payloadUtilization
+      sectionWeights: live.sectionWeights, cgRange: live.cgRange, payloadUtilization: live.payloadUtilization
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plannedCargo, loadingScript, eventsDone, flightData, enabledRules]);
@@ -186,6 +187,7 @@ export default function Dashboard() {
         const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
         cargo.totalWeight = cargo.ulds.reduce((sum, u) => sum + u.weight, 0);
         cargo.cgPosition = recalculateCG(cargo.ulds, aircraftConfig);
+        cargo.cgRange = cgLimits(cargo.ulds, aircraftConfig);
         cargo.sectionWeights = recalculateSectionWeights(cargo.ulds, aircraftConfig);
         cargo.payloadUtilization = Math.round((cargo.totalWeight / aircraftConfig.maxPayload) * 100);
       }
@@ -233,8 +235,8 @@ export default function Dashboard() {
     if (!cargoData) return;
     const newUlds = cargoData.ulds.map(u => (u.uld_id === oldId ? newUld : u));
     const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
-    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
-    setCargoData({ ...cargoData, ulds: newUlds, totalWeight, cgPosition, sectionWeights, payloadUtilization });
+    const { totalWeight, cgPosition, sectionWeights, payloadUtilization, cgRange } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
+    setCargoData({ ...cargoData, ulds: newUlds, totalWeight, cgPosition, sectionWeights, payloadUtilization, cgRange });
   }, [cargoData, flightData, enabledRules]);
 
   const handleUldUpdate = useCallback((updated) => {
@@ -244,7 +246,7 @@ export default function Dashboard() {
     const newUlds = cargoData.ulds.map(u => updates.get(u.uld_id) ?? u);
     
     const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
-    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
+    const { totalWeight, cgPosition, sectionWeights, payloadUtilization, cgRange } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
     
     setCargoData({
       ...cargoData,
@@ -252,7 +254,8 @@ export default function Dashboard() {
       totalWeight,
       cgPosition,
       sectionWeights,
-      payloadUtilization
+      payloadUtilization,
+      cgRange
     });
   }, [cargoData, flightData, enabledRules]);
 

@@ -1,3 +1,4 @@
+import { cgLimits } from './CenterOfGravity';
 // Pure helpers for moving ULDs between positions/sections.
 // No React in here: everything takes data in and returns data out, so it can be tested directly.
 
@@ -179,7 +180,7 @@ export const evaluateLoad = (ulds, config, enabledRules = null) => {
   const sectionWeights = recalculateSectionWeights(ulds, config);
   const validation = validateCargoLoad(ulds, {
     cgPosition,
-    cgRange: config.cgRange,
+    cgRange: cgLimits(ulds, config),
     sectionWeights,
     aircraftConfig: config
   }, enabledRules);
@@ -188,6 +189,7 @@ export const evaluateLoad = (ulds, config, enabledRules = null) => {
     totalWeight,
     cgPosition,
     sectionWeights,
+    cgRange: cgLimits(ulds, config),
     payloadUtilization: Math.round((totalWeight / config.maxPayload) * 100),
     validation
   };

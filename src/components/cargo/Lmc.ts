@@ -8,7 +8,7 @@
 
 import { uldsAt } from './Events';
 import type { LoadingEvent } from './Events';
-import { calculateZfwCg } from './CenterOfGravity';
+import { calculateZfwCg, cgLimits } from './CenterOfGravity';
 
 /** kg of cargo weight, net, between the load issued and the load now */
 export const LMC_WEIGHT_LIMIT = 1000;
@@ -50,7 +50,7 @@ export const buildLmc = (plannedUlds: any[], events: LoadingEvent[], elapsed: nu
   const plannedCg = calculateZfwCg(plannedUlds, config);
   const currentCg = calculateZfwCg(current, config);
   const cgShift = currentCg - plannedCg;
-  const range = config?.cgRange;
+  const range = cgLimits(current, config);
   const cgOutsideLimits = !!range && (currentCg < range.forward || currentCg > range.aft);
   const weightOverLimit = Math.abs(weightDelta) > LMC_WEIGHT_LIMIT;
   const cgOverLimit = Math.abs(cgShift) >= LMC_CG_LIMIT;
