@@ -207,6 +207,26 @@ export default function CargoConfigPanel({ config, onChange, payloadPlan = null 
             className="data-[state=checked]:bg-blue-600"
           />
         </div>
+
+        {/* Events while loading */}
+        <div className="space-y-2">
+          <Label className="text-slate-300">Loading events</Label>
+          <p className="text-xs text-slate-500">
+            Late cargo, offloads and reweighs can happen while the aircraft is being loaded
+          </p>
+          <Select
+            value={config.loadingEvents || 'random'}
+            onValueChange={(value) => onChange({ ...config, loadingEvents: value })}
+          >
+            <SelectTrigger className="bg-slate-800 border-slate-600 text-white" aria-label="Loading events">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-slate-800 border-slate-700">
+              <SelectItem value="random" className="text-white hover:bg-slate-700">Random (none to three)</SelectItem>
+              <SelectItem value="none" className="text-white hover:bg-slate-700">None</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </CardContent>
     </Card>
   );

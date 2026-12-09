@@ -42,6 +42,10 @@ export interface LoadStep {
   end: number;
   /** 0-based place in the lane's order */
   order: number;
+  /** a unit that turned up during the loading: not there before this time */
+  appearsAt?: number;
+  /** a unit taken off the plan during the loading: not there from this time on */
+  removedAt?: number;
 }
 
 export interface LoadingPlan {
@@ -66,7 +70,7 @@ export const loadOrder = (positions: string[]): string[] => {
   return rows.reverse().flatMap(row => positions.filter(p => positionRow(p) === row));
 };
 
-const nominalSeconds = (uld: any, rng): number => {
+export const unitSeconds = (uld: any, rng): number => {
   const jitter = 1 - JITTER + rng.next() * 2 * JITTER;
   if (uld.uld_type === 'BULK') return bulkSeconds(uld.weight || 0) * jitter;
   const [lo, hi] = UNIT_SECONDS[uld.uld_type] || DEFAULT_SECONDS;
@@ -85,7 +89,7 @@ export const buildLoadingPlan = (ulds: any[], config: any, seed: string): Loadin
     const inSection = ulds.filter(u => u.section === key);
     for (const position of loadOrder(section.positions)) {
       const uld = inSection.find(u => u.position === position);
-      if (uld) raw.push({ uld_id: uld.uld_id, lane: key, seconds: nominalSeconds(uld, rng) });
+      if (uld) raw.push({ uld_id: uld.uld_id, lane: key, seconds: unitSeconds(uld, rng) });
     }
   }
 
@@ -135,6 +139,8 @@ export const stateAt = (plan: LoadingPlan, elapsed: number): LoadingState => {
   const status: Record<string, UnitStatus> = {};
   let loaded = 0, loading = 0, pending = 0;
   for (const step of plan.steps) {
+    if (step.appearsAt !== undefined && t < step.appearsAt) continue;
+    if (step.removedAt !== undefined && t >= step.removedAt) continue;
     if (t >= step.end) { status[step.uld_id] = 'loaded'; loaded++; }
     else if (t >= step.start) { status[step.uld_id] = 'loading'; loading++; }
     else { status[step.uld_id] = 'pending'; pending++; }
@@ -155,4 +161,43 @@ export const formatClock = (seconds: number): string => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   const mm = String(m).padStart(h > 0 ? 2 : 1, '0'), rr = String(r).padStart(2, '0');
   return h > 0 ? `${h}:${mm}:${rr}` : `${mm}:${rr}`;
+};
+
+
+// ---------------------------------------------------------------------------------------------
+// Changing a plan while it runs (used by the events)
+// ---------------------------------------------------------------------------------------------
+
+const activeSteps = (plan: LoadingPlan, lane?: string) =>
+  plan.steps.filter(s => s.removedAt === undefined && (lane === undefined || s.lane === lane));
+
+const refresh = (plan: LoadingPlan): LoadingPlan => {
+  const lanes: LoadingPlan['lanes'] = {};
+  for (const step of activeSteps(plan)) {
+    const lane = lanes[step.lane] || (lanes[step.lane] = { count: 0, seconds: 0 });
+    lane.count++;
+    lane.seconds = Math.max(lane.seconds, step.end);
+  }
+  return { ...plan, lanes, total: Math.max(0, ...Object.values(lanes).map(l => l.seconds)) };
+};
+
+/** Take a unit that has not started off the plan at time `at`; the units after it in its lane move up. */
+export const removeStep = (plan: LoadingPlan, uldId: string, at: number): LoadingPlan => {
+  const target = plan.steps.find(s => s.uld_id === uldId && s.removedAt === undefined);
+  if (!target) return plan;
+  const length = target.end - target.start;
+  const steps = plan.steps.map(s => {
+    if (s === target) return { ...s, removedAt: at };
+    if (s.lane === target.lane && s.removedAt === undefined && s.start >= target.end) return { ...s, start: s.start - length, end: s.end - length };
+    return s;
+  });
+  return refresh({ ...plan, steps });
+};
+
+/** Add a unit that turned up at time `at` at the end of its lane (or at `at`, if the lane is already done). */
+export const addStep = (plan: LoadingPlan, uld: any, at: number, seconds: number): LoadingPlan => {
+  const laneEnd = Math.max(0, ...activeSteps(plan, uld.section).map(s => s.end));
+  const start = Math.max(laneEnd, Math.ceil(at));
+  const step: LoadStep = { uld_id: uld.uld_id, lane: uld.section, start, end: start + Math.max(1, Math.round(seconds)), order: plan.steps.filter(s => s.lane === uld.section).length, appearsAt: Math.ceil(at) };
+  return refresh({ ...plan, steps: [...plan.steps, step] });
 };

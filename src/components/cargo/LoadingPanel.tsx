@@ -3,14 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Truck } from 'lucide-react';
 import { SPEEDS, formatClock, stateAt } from './Loading';
-import type { LoadingPlan } from './Loading';
+import type { LoadingScript } from './Events';
+import { totalAt } from './Events';
 import { PHASE_LABEL } from './LoadingFlow';
 import type { Flow } from './LoadingFlow';
 import { epochToDate, utcClock } from './FlightFormat';
 
 interface Props {
   flow: Flow;
-  plan: LoadingPlan | null;
+  script: LoadingScript | null;
   /** simulated seconds of loading done */
   elapsed: number;
   unitCount: number;
@@ -24,11 +25,16 @@ interface Props {
 }
 
 /** The stage of the load, with the controls for the next one and the progress of the loading. */
-export default function LoadingPanel({ flow, plan, elapsed, unitCount, std, hasCargo, onIssue, onRevoke, onBegin, onSpeed, onReopen }: Props) {
+export default function LoadingPanel({ flow, script, elapsed, unitCount, std, hasCargo, onIssue, onRevoke, onBegin, onSpeed, onReopen }: Props) {
   if (!hasCargo) return null;
+  const plan = script ? script.plan : null;
   const state = plan ? stateAt(plan, elapsed) : null;
+  // what the ramp knows: the estimate moves when something happens, never before
+  const total = script ? totalAt(script, elapsed) : 0;
+  const done = state ? elapsed >= (plan as any).total : false;
+  const fired = script ? script.events.filter(e => e.at <= elapsed) : [];
   const stdDate = epochToDate(std);
-  const percent = state ? Math.round(state.progress * 100) : 0;
+  const percent = state && total > 0 ? Math.min(100, Math.round((state.elapsed / total) * 100)) : 0;
 
   return (
     <Card className="bg-slate-900 border-slate-700" data-testid="loading-panel" data-phase={flow.phase}>
@@ -46,10 +52,10 @@ export default function LoadingPanel({ flow, plan, elapsed, unitCount, std, hasC
           </>
         )}
 
-        {flow.phase === 'issued' && plan && (
+        {flow.phase === 'issued' && script && (
           <>
             <p className="text-slate-300">
-              {unitCount} units to load, about <span className="font-mono">{formatClock(plan.total)}</span> of loading
+              {unitCount} units to load, about <span className="font-mono">{formatClock(script.basePlan.total)}</span> of loading
               {stdDate ? <> · STD <span className="font-mono">{utcClock(stdDate)}Z</span></> : null}.
               Editing is locked.
             </p>
@@ -61,19 +67,30 @@ export default function LoadingPanel({ flow, plan, elapsed, unitCount, std, hasC
           </>
         )}
 
-        {(flow.phase === 'loading' || flow.phase === 'complete') && plan && state && (
+        {(flow.phase === 'loading' || flow.phase === 'complete') && script && plan && state && (
           <>
             <div className="h-3 w-full rounded bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
               <div className={`h-full ${flow.phase === 'complete' ? 'bg-green-500' : 'bg-blue-500'} transition-all`} style={{ width: `${percent}%` }} />
             </div>
             <div className="flex flex-col gap-0.5 text-slate-300 text-xs font-mono">
               <span>{percent}% · {state.loaded}/{unitCount} units in place{state.loading > 0 ? ` · ${state.loading} loading` : ''}</span>
-              <span>{flow.phase === 'complete' ? `done in ${formatClock(plan.total)}` : `${formatClock(state.elapsed)} / ${formatClock(plan.total)} · ${flow.speed ? `${formatClock(state.remaining / flow.speed)} left at ${flow.speed}x` : 'paused'}`}</span>
+              <span>{flow.phase === 'complete' ? `done in ${formatClock(plan.total)}` : `${formatClock(state.elapsed)} / ${formatClock(total)} · ${flow.speed ? `${formatClock(Math.max(0, total - state.elapsed) / flow.speed)} left at ${flow.speed}x` : 'paused'}`}</span>
             </div>
             {flow.phase === 'loading' && (
               <div className="flex flex-wrap items-center gap-2">
                 <SpeedPicker speed={flow.speed} onSpeed={onSpeed} />
                 <Button size="sm" variant="outline" className="border-slate-600 text-black" onClick={() => onSpeed(0)} disabled={flow.speed === 0}>Pause</Button>
+              </div>
+            )}
+            {fired.length > 0 && (
+              <div className="space-y-1" data-testid="loading-events">
+                <p className="text-xs text-slate-400">From the ramp</p>
+                {[...fired].reverse().map(e => (
+                  <div key={e.id} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-slate-200">
+                    <span className="font-mono text-amber-300">{formatClock(e.at)}</span>{' '}
+                    <span className="font-semibold">{e.title}.</span> {e.detail}
+                  </div>
+                ))}
               </div>
             )}
             {flow.phase === 'complete' && (
