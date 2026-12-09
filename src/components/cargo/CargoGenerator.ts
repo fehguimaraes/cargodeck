@@ -264,7 +264,7 @@ export const generateCargoLoad = ({
       active_cooling: ship.active && uldSpec.active === true,
       dg_items: dgItems,
       hazmat,
-      notoc_required: hazmat || category === 'live_animals',
+      notoc_required: hazmat || category === 'live_animals' || !!catData.tempControlled,
       lithium_battery: dgItems.some(line => line.lithium)
     };
     ulds.push(uld);

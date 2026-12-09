@@ -32,7 +32,7 @@ export interface Lmc {
   releaseRequired: boolean;
   /** why a new release is needed, in words */
   reasons: string[];
-  /** dangerous goods were added, removed or reweighed: the NOTOC has to be reissued */
+  /** dangerous goods, live animals or perishables were added, removed or reweighed: the NOTOC has to be reissued */
   notocRevision: boolean;
 }
 
@@ -64,6 +64,6 @@ export const buildLmc = (plannedUlds: any[], events: LoadingEvent[], elapsed: nu
     changes, plannedWeight, currentWeight, weightDelta, plannedCg, currentCg, cgShift,
     cgOutsideLimits, weightOverLimit, cgOverLimit,
     releaseRequired: reasons.length > 0, reasons,
-    notocRevision: changes.some(c => c.dg)
+    notocRevision: changes.some(c => c.dg || c.special)
   };
 };
