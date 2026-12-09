@@ -47,3 +47,14 @@ export const fullFlightNumber = (airline: unknown, number: unknown): string => {
   if (/^[A-Z]/.test(n) || !a) return n;
   return `${a}${n}`;
 };
+
+/**
+ * A cruise altitude as a flight level. SimBrief gives the altitude in feet ("31100" is FL311); a
+ * value under 1000 is taken as a flight level already. Empty or unreadable input gives "".
+ */
+export const flightLevel = (altitude: unknown): string => {
+  const n = Number(String(altitude ?? '').trim());
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const level = n >= 1000 ? Math.round(n / 100) : Math.round(n);
+  return `FL${String(level).padStart(3, '0')}`;
+};

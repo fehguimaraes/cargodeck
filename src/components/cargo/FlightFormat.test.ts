@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { epochToDate, formatEtd, formatDuration, documentDate, fullFlightNumber, utcStamp } from './FlightFormat';
+import { epochToDate, formatEtd, formatDuration, documentDate, fullFlightNumber, utcStamp, flightLevel } from './FlightFormat';
 import { parseSimBriefData } from './SimBriefParser';
 
 describe('times', () => {
@@ -63,5 +63,19 @@ describe('the OFP', () => {
   });
   it('has no registration when the OFP has none', () => {
     expect(parseSimBriefData({ ...ofp, aircraft: { icaocode: 'B77F' } }).registration).toBe('');
+  });
+});
+
+describe('flightLevel', () => {
+  it('turns feet into a flight level', () => {
+    expect(flightLevel('31100')).toBe('FL311');
+    expect(flightLevel(35000)).toBe('FL350');
+    expect(flightLevel('9500')).toBe('FL095');
+  });
+  it('keeps a value that already is a flight level', () => {
+    expect(flightLevel('350')).toBe('FL350');
+  });
+  it('gives nothing for empty or unreadable input', () => {
+    for (const v of ['', undefined, null, 'abc', 0]) expect(flightLevel(v)).toBe('');
   });
 });
