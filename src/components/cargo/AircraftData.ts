@@ -1,4 +1,5 @@
 // Aircraft-specific cargo configurations
+import { PMDG_777F_CG } from './CenterOfGravity';
 // All weights in KG, convert as needed
 //
 // SCOPE: CargoDeck is built around the Boeing 777F. Only aircraft with `listed: true` show up in
@@ -549,6 +550,8 @@ export const ULD_TYPES = {
   RKN: { name: "RKN Active Reefer Container", tare: 330, maxGross: 1500, kind: "container", volume: 2.8, active: true, dimensions: "153x156x163 cm, insulated" },
   BULK: { name: "Bulk/Loose", tare: 0, maxGross: 99999, volume: 12.0, dimensions: "Variable" }
 };
+
+(AIRCRAFT_CONFIGS.B77F as any).cgModel = PMDG_777F_CG;
 
 for (const config of Object.values<any>(AIRCRAFT_CONFIGS)) {
   for (const [key, section] of Object.entries<any>(config.sections)) {

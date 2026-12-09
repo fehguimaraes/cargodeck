@@ -118,7 +118,8 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
   }
   if (cargoData.cgPosition !== undefined) {
     const range = cargoData.cgRange ? `  LIMITS ${cargoData.cgRange.forward}-${cargoData.cgRange.aft}` : '';
-    out.push(`  EST CG .................. ${right(String(cargoData.cgPosition), 7)} PCT MAC${range}`);
+    out.push(`  ZFW CG .................. ${right(String(cargoData.cgPosition), 7)} PCT MAC${range}`);
+    if (cargoData.cgSource) out.push(...wrap(`CG SOURCE: ${cargoData.cgSource}.`, '  ', '  '));
   }
   out.push(`  PAYLOAD FOR SIMBRIEF .... ${right(w(total), 7)} ${unit}`);
   if (cargoData.targetWeight && cargoData.targetReached === false) {
