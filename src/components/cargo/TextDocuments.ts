@@ -6,9 +6,8 @@ import { getAircraftConfig, convertWeight } from './AircraftData';
 import { positionRow } from './Adjacency';
 import { documentDate, formatDuration, epochToDate } from './FlightFormat';
 import { partLabel } from './ShipmentInfo';
-import { buildNotocItems, SEGREGATION_NOTE } from './DangerousGoods';
-import { buildSegregationReport } from './SegregationReport';
-import { shcFor } from './SpecialHandling';
+import { shcFor, impFor, dgImp, piecesOf } from './SpecialHandling';
+import { iataOf } from './Airports';
 import { LMC_WEIGHT_LIMIT, LMC_CG_LIMIT } from './Lmc';
 import type { Lmc } from './Lmc';
 import { formatClock } from './Loading';
@@ -26,6 +25,8 @@ export interface TextDocumentInput {
   status?: string;
   /** the LMC, when there is one: the manifest and the NOTOC point to it */
   lmc?: Lmc | null;
+  /** print the packing instruction on the dangerous goods lines (off by default) */
+  showPi?: boolean;
 }
 
 const unitOf = (unit?: string): TextUnit => (String(unit || 'KG').toUpperCase() === 'LBS' ? 'LBS' : 'KG');
@@ -166,102 +167,123 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
 
 const fit21 = (text: string) => ascii(text).slice(0, 80 - 4 - 10 - 6 - 3 - CONTENT_WIDTH - 5);
 
-export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status, lmc }: TextDocumentInput): string => {
+const DECK_NAME: Record<string, string> = { mainDeck: 'MAIN DECK', forwardHold: 'FWD LOWER', aftHold: 'AFT LOWER', bulk: 'BULK' };
+
+/** The ULDs sorted forward to aft: main deck, lower forward, lower aft, bulk. */
+const forwardToAft = (ulds: any[], config: any): any[] => {
+  const rank = (u: any) => {
+    const section = config.sections?.[u.section];
+    const at = section ? section.positions.indexOf(u.position) : 0;
+    return SECTION_ORDER.indexOf(u.section) * 1000 + (at < 0 ? 999 : at);
+  };
+  return [...ulds].sort((a, b) => rank(a) - rank(b));
+};
+
+const dateCode = (date: Date) => dayCode(date).slice(0, 5);
+const isBulk = (u: any) => u.section === 'bulk';
+const uldOf = (u: any) => (isBulk(u) ? '-' : u.uld_id);
+const posOf = (u: any) => (isBulk(u) ? 'BULK' : u.position);
+
+/** "+2°C to +8°C" becomes "+2/+8C". */
+const tempShort = (range: string) => {
+  const nums = String(range || '').match(/[+-]?\d+/g);
+  return nums ? `${nums.join('/')}C` : '';
+};
+
+const NOTOC_FLAGS = { showPi: false };
+
+export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status, lmc, showPi = NOTOC_FLAGS.showPi }: TextDocumentInput): string => {
   const config = getAircraftConfig(flightData.aircraft_type);
-  const ulds: any[] = cargoData.ulds || [];
-  const live = buildNotocItems(ulds);
-  const legacy = live.length === 0 && (cargoData.notocItems || []).length > 0;
-  const items: any[] = live.length > 0 ? live : (cargoData.notocItems || []);
-  const animals = ulds.filter(u => u.category === 'live_animals');
+  const unit = unitOf(unitRaw);
+  const ulds: any[] = forwardToAft(cargoData.ulds || [], config);
+  const departure = epochToDate(flightData.departure_time);
+  const stn = iataOf(flightData.destination) || '???';
   const out: string[] = [];
 
-  out.push(split('CARGODECK - NOTOC', manifestNumber || ''));
-  out.push('NOTIFICATION TO CAPTAIN - SPECIAL LOAD / DANGEROUS GOODS');
-  out.push('SIMULATION DOCUMENT - NOT FOR REAL OPERATIONS');
+  // Header
+  out.push(split('CARGODECK NOTOC - SIMULATION ONLY, NOT FOR REAL OPERATIONS', manifestNumber || ''));
+  out.push(split('NOTIFICATION TO CAPTAIN', 'PAGE 1/1'));
+  const flt = `FLT ${flightData.flight_number || 'N/A'}/${dateCode(departure || now)}  ${iataOf(flightData.origin) || '???'}-${stn}  ${flightData.aircraft_type || ''} ${flightData.registration || ''}`.trimEnd();
+  out.push(split(flt, `STATION OF LOADING  ${iataOf(flightData.origin) || '???'}`));
+  out.push(split(`ISSUED ${dateCode(now)} ${zuluTime(now)}`, `STATUS ${/complete/i.test(status || '') ? 'FINAL' : 'PRELIM'}`));
+  if (lmc?.notocRevision) out.push('REVISED NOTOC - CHANGES AFTER THE PLAN. SEE LMC.');
   out.push(rule('', '='));
-  out.push(...flightLine(flightData, now));
-  out.push(`UNITS ${unitOf(unitRaw)}${cargoData.seed ? `  SEED ${cargoData.seed}` : ''}`);
-  if (status) out.push(`STATUS ${ascii(status)}`);
-  if (lmc?.notocRevision) out.push('REVISED NOTOC: DANGEROUS GOODS CHANGED AFTER THE PLAN. SEE LMC.');
-  out.push(rule('', '='));
 
-  out.push(rule('DANGEROUS GOODS'));
-  if (items.length === 0) out.push('NONE');
-  items.forEach((item, i) => {
-    const num = String(i + 1).padStart(2, '0');
-    const cls = `${item.class}${item.subsidiary_risk ? `(${item.subsidiary_risk})` : ''}`;
-    out.push(`${num} ${left(item.un_number, 6)} ${left(`CLASS ${cls}`, 14)} ${left(item.packing_group ? `PG ${item.packing_group}` : 'PG -', 6)} ${item.cao ? 'CAO' : ''}`.trimEnd());
-    out.push(...wrap(item.proper_shipping_name, '   ', '   '));
-    out.push(...wrap(`${String(item.quantity).replace(/×/g, 'X')} = ${item.net_weight} NET`, '   QTY ', '       '));
-    out.push(...wrap(`POS ${item.position || '?'} ${item.section_name || ''}  ULD ${item.uld_id}${item.awb_number ? `  AWB ${item.awb_number}` : ''}`, '   ', '   '));
-    if (!legacy) out.push(`   PI ${item.packing_instruction}   ERG ${item.erg}`);
-  });
-
-  const notes = [...new Set(live.filter(i => i.note).map(i => `${i.un_number}: ${i.note}`))];
-  if (notes.length > 0) {
-    out.push(rule('NOTES'));
-    notes.forEach((note, i) => out.push(...wrap(note, `${i + 1}. `, '   ')));
-  }
-
-  if (!legacy) {
-    const report = buildSegregationReport(ulds, config);
-    out.push(rule('SEGREGATION CHECK'));
-    if (report.rows.length === 0) {
-      out.push(...wrap('NO PAIR OF THE LINES ABOVE HAS LABELS THAT MUST BE SEGREGATED.'));
-    } else {
-      out.push(`${left('ULD / POS', 20)} ${left('ULD / POS', 20)} ${left('LABELS', 7)} ${left('PLACEMENT', 15)} RESULT`);
-      for (const row of report.rows) {
-        out.push(`${left(`${row.a} ${row.posA}`, 20)} ${left(`${row.b} ${row.posB}`, 20)} ${left(row.labels, 7)} ${left(row.placement, 15)} ${row.ok ? 'OK' : 'CONFLICT'}`.trimEnd());
+  // Dangerous goods
+  out.push('DANGEROUS GOODS');
+  const rows = ulds.flatMap(u => (u.dg_items || []).filter((l: any) => l.notoc).map((line: any) => ({ u, line })));
+  const legacy = rows.length === 0 && (cargoData.notocItems || []).length > 0;
+  if (rows.length === 0 && !legacy) {
+    out.push('NIL');
+  } else {
+    out.push(`${left('STN', 3)} ${left('AWB', 13)} ${left('PROPER SHIPPING NAME', 20)} ${left('CL', 5)} ${left('UN NO', 5)} ${right('PCS', 4)} ${left('NET QTY', 9)} ${left('IMP', 3)} CAO ERG`);
+    out.push('    ULD / POS');
+    if (legacy) {
+      // a load saved by an older version: only what it kept
+      for (const item of cargoData.notocItems) {
+        out.push(`${left(stn, 3)} ${left(item.awb_number || '-', 13)} ${left(item.proper_shipping_name, 20)} ${left(item.class, 5)} ${left(String(item.un_number || '').replace(/^UN/, ''), 5)} ${right('-', 4)} ${left(item.net_weight, 9)} ${left('-', 3)} ${item.cao ? ' Y ' : ' N '} ${item.erg || '-'}`.trimEnd());
+        out.push(`    ${item.uld_id} / ${item.position || '?'} ${ascii(item.section_name || '').toUpperCase()}`);
       }
     }
-    out.push(...wrap(`RULE: NOT IN THE SAME ULD, NOT IN ADJACENT ROWS. ${report.unrestricted} OTHER PAIR(S) HAVE NO SEGREGATION REQUIREMENT BETWEEN THEIR LABELS.`));
-    out.push(...wrap(`SIMULATION: ${SEGREGATION_NOTE}`));
-  }
-
-  const perishables = ulds.filter(u => u.category !== 'live_animals' && u.temp_controlled);
-  if (animals.length > 0 || perishables.length > 0) {
-    const entry = (u: any, extra: string[]) => {
-      out.push(...wrap(`${u.position} ${u.uld_id} AWB ${u.awb_number} ${u.cargo_description}`, '', '    '));
-      const codes = shcFor(u).join(' ');
-      if (codes) out.push(`    SHC ${codes}`);
-      extra.forEach(line => out.push(...wrap(line, '    ', '    ')));
-    };
-    out.push(rule('OTHER SPECIAL LOAD'));
-    if (animals.length > 0) {
-      out.push('LIVE ANIMALS');
-      for (const u of animals) {
-        entry(u, [
-          `KEEP ${u.temp_requirement || 'AT A SAFE TEMPERATURE'}. KEEP VENTILATED AND ACCESSIBLE. KEEP AWAY FROM DRY ICE.`,
-          u.section === 'bulk' ? 'BULK HOLD: SET THE HEATING FOR THE ANIMALS.' : ''
-        ].filter(Boolean));
-      }
-    }
-    if (perishables.length > 0) {
-      out.push('PERISHABLES');
-      for (const u of perishables) {
-        const unit = u.active_cooling ? 'ACTIVE REFRIGERATED UNIT, CHECK POWER.' : 'NO ACTIVE COOLING: PASSIVE PACKAGING.';
-        entry(u, [
-          `KEEP ${u.temp_requirement || 'WITHIN THE DECLARED RANGE'}. ${unit}`,
-          u.section === 'bulk' ? 'BULK HOLD: HEATED, NOT COOLED. SET THE HEATING FOR THIS CARGO.' : ''
-        ].filter(Boolean));
-      }
+    for (const { u, line } of rows) {
+      const name = wrap(line.psn, '', '', 20);
+      const cls = `${line.hazClass}${line.subRisk?.length ? `(${line.subRisk.join(',')})` : ''}`;
+      out.push(`${left(stn, 3)} ${left(u.awb_number || '-', 13)} ${left(name[0], 20)} ${left(cls, 5)} ${left(String(line.un).replace(/^UN/, ''), 5)} ${right(String(line.packages), 4)} ${left(`${line.totalNet} ${String(line.unit).toUpperCase()}`, 9)} ${left(dgImp(line), 3)} ${line.cao ? ' Y ' : ' N '} ${line.erg}`.trimEnd());
+      name.slice(1).forEach(more => out.push(`${' '.repeat(18)}${more}`));
+      out.push(`    ${uldOf(u)} / ${posOf(u)} ${DECK_NAME[u.section] || ''}${showPi ? `  PI ${line.pi}` : ''}`.trimEnd());
     }
   }
+  out.push(rule(''));
 
-  out.push(rule('HANDLING'));
-  [
-    'CAO: PACKAGE BEARS THE CARGO AIRCRAFT ONLY LABEL. LOADED WHERE IT CAN BE SEEN AND REACHED (MAIN DECK). EXEMPT: CLASS 3 PG III WITHOUT SUBSIDIARY RISK, 6.1, 6.2, 7 AND 9.',
-    'ERG = EMERGENCY RESPONSE DRILL CODE. EMERGENCY RESPONSE INFORMATION AVAILABLE IN COCKPIT.',
-    'CARGO AREA FIRE SUPPRESSION SYSTEM OPERATIONAL.'
-  ].forEach((t, i) => out.push(...wrap(t, `${i + 1}. `, '   ')));
+  // Other special load
+  const special = ulds.filter(u => u.category === 'live_animals' || u.temp_controlled);
+  if (special.length > 0) {
+    out.push('OTHER SPECIAL LOAD');
+    const chilled = special.filter(u => impFor(u).includes('COL'));
+    if (chilled.length > 0) {
+      const groups = new Map<string, string>();
+      for (const u of chilled) groups.set(impFor(u).filter(c => c === 'PES' || c === 'PIL' || c === 'PER' || c === 'COL').join(' '), tempShort(u.temp_requirement));
+      const req = [...groups].map(([codes, range]) => `${codes} ${range}`.trim()).join(', ');
+      const wording = (config as any).cgoTempWording;
+      out.push(...wrap(`CARGO TEMP REQ: ${req} ABOARD`, '', '                '));
+      if (wording) {
+        const has = (key: string) => chilled.some(u => u.section === key);
+        const parts = [
+          has('mainDeck') ? wording.mainDeck : '',
+          has('forwardHold') && has('aftHold') ? wording.bothHolds : has('forwardHold') ? wording.forwardHold : has('aftHold') ? wording.aftHold : '',
+          has('bulk') ? wording.bulk : ''
+        ].filter(Boolean);
+        if (parts.length > 0) out.push(...wrap(parts.join(' / '), '                ', '                '));
+      }
+    }
+    out.push(`${left('STN', 3)} ${left('AWB', 13)} ${left('CONTENTS', 20)} ${right('PCS', 4)} ${right('WEIGHT', 8)} ${left('IMP', 11)} ${left('ULD', 10)} POS`);
+    for (const u of special) {
+      out.push(`${left(stn, 3)} ${left(u.awb_number || '-', 13)} ${left(u.cargo_description, 20)} ${right(String(piecesOf(u)), 4)} ${right(`${weightIn(u.weight || 0, unit)} ${unit === 'LBS' ? 'LB' : 'KG'}`, 8)} ${left(impFor(u).join(' '), 11)} ${left(uldOf(u), 10)} ${posOf(u)}`.trimEnd());
+    }
+    out.push(rule(''));
+  }
 
+  // Supplementary information: dry ice
+  const ice = ulds.map(u => ({ u, kg: (u.dg_items || []).filter((l: any) => l.un === 'UN1845').reduce((n: number, l: any) => n + l.totalNet, 0) })).filter(x => x.kg > 0);
+  if (ice.length > 0) {
+    out.push('SUPPLEMENTARY INFORMATION');
+    const byDeck = SECTION_ORDER.map(key => ({ key, items: ice.filter(x => x.u.section === key) })).filter(g => g.items.length > 0);
+    const total = ice.reduce((n, x) => n + x.kg, 0);
+    const lead = `TOTAL DRY ICE ${Math.round(total)} KG: `;
+    byDeck.forEach((g, i) => {
+      const kg = g.items.reduce((n, x) => n + x.kg, 0);
+      const places = g.items.map(x => `${posOf(x.u)} ${Math.round(x.kg)}`).join(', ');
+      out.push(...wrap(`${DECK_NAME[g.key]} ${Math.round(kg)} KG (${places})`, i === 0 ? lead : ' '.repeat(lead.length), ' '.repeat(lead.length + 2)));
+    });
+  }
+
+  // Footer
   out.push(rule('', '='));
   out.push(...wrap('THERE IS NO EVIDENCE THAT ANY DAMAGED OR LEAKING PACKAGES CONTAINING DANGEROUS GOODS HAVE BEEN LOADED ON THE AIRCRAFT.'));
   out.push('');
   out.push('LOADING SUPERVISOR: ______________________  DATE/TIME: ______________');
   out.push('CAPTAIN:            ______________________  DATE/TIME: ______________');
-  out.push(`ISSUED ${dayCode(now)} ${zuluTime(now)}`);
-  out.push('*** END OF NOTOC ***');
+  out.push(split(cargoData.seed ? `SEED ${cargoData.seed}` : '', '*** END OF NOTOC ***'));
   return out.join('\n') + '\n';
 };
 

@@ -552,6 +552,12 @@ export const ULD_TYPES = {
 };
 
 (AIRCRAFT_CONFIGS.B77F as any).cgModel = PMDG_777F_CG;
+// How the crew is asked to set the compartment temperatures when chilled cargo is aboard. TO CHECK
+// against the FCOM wording; an aircraft without it prints only the first line of the request.
+(AIRCRAFT_CONFIGS.B77F as any).cgoTempWording = {
+  mainDeck: 'MAIN DECK LOWEST AVBL', forwardHold: 'LWR FWD LOW', aftHold: 'AFT LOW',
+  bothHolds: 'LWR FWD + AFT LOW', bulk: 'BULK HEAT OFF'
+};
 (AIRCRAFT_CONFIGS.B77F as any).cgEnvelope = PMDG_777F_ENVELOPE;
 
 for (const config of Object.values<any>(AIRCRAFT_CONFIGS)) {
