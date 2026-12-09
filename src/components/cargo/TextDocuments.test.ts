@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { generateCargoLoad } from './CargoGenerator';
 import { renderManifest, renderNotoc } from './TextDocuments';
 import { ascii, wrap, rule } from './TextFormat';
-import { shcFor } from './SpecialHandling';
+import { shcFor, impFor } from './SpecialHandling';
+import { iataOf } from './Airports';
 
 const flightData = {
   flight_number: 'AZG323', origin: 'KJFK', destination: 'EGLL', aircraft_type: 'B77F',
@@ -66,7 +67,8 @@ describe('manifest text', () => {
 describe('status line', () => {
   it('shows the stage of the load in both documents when given', () => {
     expect(renderManifest({ ...input(loads[0]), status: 'LOADING PLAN ISSUED' })).toContain('STATUS LOADING PLAN ISSUED');
-    expect(renderNotoc({ ...input(withDg), status: 'LOADING' })).toContain('STATUS LOADING\n');
+    expect(renderNotoc({ ...input(withDg), status: 'LOADING' })).toContain('STATUS PRELIM\n');
+    expect(renderNotoc({ ...input(withDg), status: 'LOADING COMPLETE' })).toContain('STATUS FINAL\n');
     expect(renderManifest(input(loads[0]))).not.toContain('STATUS');
   });
 });
@@ -79,14 +81,16 @@ describe('NOTOC text', () => {
   });
   it('lists the dangerous goods lines with UN number and ULD position', () => {
     const line = withDg.ulds.flatMap(u => u.dg_items.filter(d => d.notoc).map(d => ({ u, d })))[0];
-    expect(text).toContain(line.d.un);
-    expect(text).toContain(`POS ${line.u.position}`);
+    expect(text).toContain(line.d.un.replace('UN', ''));
+    expect(text).toContain(`/ ${line.u.position}`);
     expect(text).toContain(line.u.uld_id);
   });
-  it('carries the statement, the signature lines and the segregation check', () => {
+  it('carries the statement, the signature lines and the seed, and has no prose blocks', () => {
     expect(text).toContain('THERE IS NO EVIDENCE THAT ANY DAMAGED OR LEAKING PACKAGES');
     expect(text).toContain('CAPTAIN:');
-    expect(text).toContain('SEGREGATION CHECK');
+    for (const gone of ['SEGREGATION CHECK', 'NOTES', 'HANDLING', 'FIRE SUPPRESSION', 'CARGO AIRCRAFT ONLY LABEL']) expect(text).not.toContain(gone);
+    expect(text).toContain(`SEED ${withDg.seed}`);
+    expect(text.match(/NOT FOR REAL OPERATIONS/g)).toHaveLength(1);
     expect(text).toContain('*** END OF NOTOC ***');
   });
 });
@@ -102,35 +106,61 @@ describe('special handling codes', () => {
 });
 
 describe('NOTOC other special load', () => {
-  const many = Array.from({ length: 60 }, (_, i) =>
+  const many = Array.from({ length: 80 }, (_, i) =>
     generateCargoLoad({ aircraftType: 'B77F', totalPayload: 85000, payloadUnit: 'KG', seed: `CD9-SPECIAL${String(i).padStart(2, '0')}` }));
   const perish = many.find(l => l.ulds.some(u => u.temp_controlled && u.category !== 'live_animals'))!;
   const animal = many.find(l => l.ulds.some(u => u.category === 'live_animals'))!;
+  const iced = many.find(l => l.ulds.some(u => u.dg_items.some(d => d.un === 'UN1845')))!;
   const plain = many.find(l => !l.ulds.some(u => u.temp_controlled || u.category === 'live_animals'));
 
-  it('lists perishables with their temperature and the unit they travel in', () => {
+  it('lists perishables as a table with IMP codes and no per-item temperature', () => {
     const text = renderNotoc(input(perish));
     expect(text).toContain('OTHER SPECIAL LOAD');
-    expect(text).toContain('PERISHABLES');
+    expect(text).toMatch(/STN AWB +CONTENTS +PCS +WEIGHT IMP +ULD +POS/);
     const u = perish.ulds.find(x => x.temp_controlled && x.category !== 'live_animals');
-    expect(text).toContain(u.uld_id);
-    expect(text).toMatch(/KEEP .*(ACTIVE REFRIGERATED UNIT|PASSIVE PACKAGING)/);
+    expect(text).toContain(u.awb_number);
+    expect(text).toMatch(/P(ES|IL|ER) (COL|FRO)/);
+    expect(text).not.toMatch(/KEEP|PASSIVE|ACTIVE REFRIGERATED/);
     expect(perish.notocRequired).toBe(true);
   });
-  it('lists live animals with temperature and ventilation', () => {
-    const text = renderNotoc(input(animal));
-    expect(text).toContain('LIVE ANIMALS');
-    expect(text).toContain('KEEP VENTILATED');
-    expect(text).toContain('SHC AVI');
+  it('lists live animals with AVI', () => {
+    expect(renderNotoc(input(animal))).toMatch(/ AVI +/);
+  });
+  it('asks for the cargo temperature once when chilled cargo is aboard', () => {
+    const text = renderNotoc(input(perish));
+    const chilled = perish.ulds.some(u => /COL/.test(impFor(u).join(' ')));
+    expect(text.includes('CARGO TEMP REQ:')).toBe(chilled);
+    if (chilled) expect(text.match(/CARGO TEMP REQ/g)).toHaveLength(1);
+  });
+  it('totals the dry ice by compartment, always in kg', () => {
+    const text = renderNotoc(input(iced, 'LBS'));
+    const kg = Math.round(iced.ulds.flatMap(u => u.dg_items.filter(d => d.un === 'UN1845')).reduce((n, d) => n + d.totalNet, 0));
+    expect(text).toContain(`TOTAL DRY ICE ${kg} KG:`);
+    expect(text).toMatch(/ICE +N +9L/);
   });
   it('has no such section when there is none', () => {
     if (plain) expect(renderNotoc(input(plain))).not.toContain('OTHER SPECIAL LOAD');
   });
   it('stays in 80 columns of ASCII', () => {
-    for (const l of [perish, animal]) {
+    for (const l of [perish, animal, iced]) {
       const text = renderNotoc(input(l));
       for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(80);
       expect(/^[\x20-\x7e\n]*$/.test(text)).toBe(true);
     }
+  });
+});
+
+describe('IMP codes and airports', () => {
+  it('derives the codes from the packaging', () => {
+    const ice = { un: 'UN1845' } as any;
+    expect(impFor({ category: 'seafood', temp_controlled: true, cargo_description: 'Fresh fish fillets' })).toEqual(['PES', 'COL']);
+    expect(impFor({ category: 'seafood', temp_controlled: true, cargo_description: 'Frozen seafood mix', dg_items: [ice] })).toEqual(['PES', 'FRO', 'ICE']);
+    expect(impFor({ category: 'seafood', temp_controlled: true, cargo_description: 'Frozen seafood mix', active_cooling: true })).toEqual(['PES', 'FRO', 'ACT']);
+    expect(impFor({ category: 'live_animals' })).toEqual(['AVI']);
+    expect(impFor({ category: 'electronics' })).toEqual([]);
+  });
+  it('uses IATA codes where known and the ICAO code otherwise', () => {
+    expect(iataOf('PANC')).toBe('ANC');
+    expect(iataOf('ZZZZ')).toBe('ZZZZ');
   });
 });
