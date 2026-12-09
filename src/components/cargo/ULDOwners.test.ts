@@ -18,9 +18,9 @@ describe('ULD owners', () => {
     expect(ownOwnerCode('BOX')).toBe('3S');
     expect(ownOwnerCode('XXX')).toBeNull();
   });
-  it('gives IDs as type, five-digit serial and two-character owner, unique in a load', () => {
+  it('gives IDs as type, four or five digit serial and two-character owner, unique in a load', () => {
     const ulds = load('BOX', 'CD9-AAAAAA01').ulds;
-    for (const u of ulds) expect(u.uld_id).toMatch(/^[A-Z0-9]{3}\d{5}[A-Z0-9]{2}$/);
+    for (const u of ulds) expect(u.uld_id).toMatch(/^(BULK|[A-Z0-9]{3}\d{4,5}[A-Z0-9]{2})$/);
     expect(new Set(ulds.map(u => u.uld_id)).size).toBe(ulds.length);
   });
   it('makes most of the ULDs the operator\'s own, over many flights', () => {

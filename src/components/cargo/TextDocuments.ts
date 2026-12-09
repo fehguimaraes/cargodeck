@@ -102,7 +102,7 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
   for (const { key, section, ulds: inSection } of ordered) {
     out.push(rule(section.name));
     for (const u of inSection) {
-      out.push(`${left(u.position, 4)} ${left(u.uld_id, 10)} ${right(w(u.weight), 6)} ${left(u.awb_number ? shpOf(u.awb_number) : '', 3)} ${left(contentOf(u), CONTENT_WIDTH)} ${fit21(shcFor(u).join(' '))}`.trimEnd());
+      out.push(`${left(u.position, 4)} ${left(uldOf(u), 10)} ${right(w(u.weight), 6)} ${left(u.awb_number ? shpOf(u.awb_number) : '', 3)} ${left(contentOf(u), CONTENT_WIDTH)} ${fit21(shcFor(u).join(' '))}`.trimEnd());
     }
     const empty = emptyPositions(section, inSection);
     if (empty.length > 0) out.push(...list('EMPTY:', empty));

@@ -133,7 +133,7 @@ describe('a pallet or two containers per hold row', () => {
     for (const cargo of loads) {
       for (const u of cargo.ulds) {
         if (u.section !== 'forwardHold' && u.section !== 'aftHold') continue;
-        if (u.uld_type === 'LD7') { pallets++; expect(u.position, u.uld_id).toMatch(/^\d+P$/); }
+        if (u.uld_type === 'P1P') { pallets++; expect(u.position, u.uld_id).toMatch(/^\d+P$/); }
         else { boxes++; expect(u.position, u.uld_id).toMatch(/^\d+[LR]$/); }
         expect(ULD_TYPES[u.uld_type].kind === 'pallet', u.uld_id).toBe(u.position.endsWith('P'));
       }

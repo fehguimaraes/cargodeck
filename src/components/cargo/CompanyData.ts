@@ -316,12 +316,23 @@ export const getRandomCompany = (
 
 // Generate realistic AWB (Air Waybill) number
 // Format: XXX-XXXXXXXX (3-digit airline prefix + 8-digit serial)
-export const generateAWBNumber = (rng: Rng = mathRng) => {
+// The prefix is the airline's three-digit accounting code. RELIABILITY: the table is from memory.
+export const AWB_PREFIX_BY_OPERATOR: Record<string, string> = {
+  GTI: '369', FDX: '023', UPS: '406', CLX: '172', BOX: '936', CKS: '088', ABW: '423', MAS: '232', CPA: '160',
+  SQC: '618', QTR: '157', UAE: '176', ETH: '071', KAL: '180', DLH: '020', KLM: '074', AFR: '057', THY: '235',
+  NCA: '933', ANA: '205', JAL: '131', EVA: '695', CAL: '297', ETD: '607', QFA: '081', AAL: '001', UAL: '016',
+  DAL: '006', BAW: '125', ACA: '014'
+};
+/** Share of the waybills that carry the operating carrier's own prefix, when it is known. */
+export const OWN_AWB_SHARE = 0.55;
+
+export const generateAWBNumber = (rng: Rng = mathRng, operator = '') => {
   const airlinePrefixes = [
     '020', '074', '125', '176', '180', '215', '232', // Major cargo carriers
     '406', '427', '618', '695', '724', '856', '940'
   ];
-  const prefix = rng.pick(airlinePrefixes);
+  const own = AWB_PREFIX_BY_OPERATOR[String(operator).toUpperCase()];
+  const prefix = own && rng.chance(OWN_AWB_SHARE) ? own : rng.pick(airlinePrefixes);
   const serial = 10000000 + rng.int(90000000);
   return `${prefix}-${serial}`;
 };

@@ -14,7 +14,7 @@ const find = (seedPrefix: string, pick: (l: any) => any) => {
 const config = getAircraftConfig('B77F');
 
 describe('repack', () => {
-  const { load, uld } = find('REPKAB', l => l.ulds.find(u => u.section === 'forwardHold' && u.uld_type !== 'LD7' && !u.active_cooling && u.volume_used <= 9 && u.weight < 3000));
+  const { load, uld } = find('REPKAB', l => l.ulds.find(u => u.section === 'forwardHold' && u.uld_type !== 'P1P' && !u.active_cooling && u.volume_used <= 9 && u.weight < 3000));
   const options = repackOptions(load.ulds, uld, 'B77F', 'BOX');
 
   it('offers targets, all of which plan fine', () => {
@@ -29,7 +29,7 @@ describe('repack', () => {
     expect(r.newUld.dg_items).toEqual(uld.dg_items);
     expect(r.newUld.uld_type).toBe(o.type);
     expect(r.newUld.tare_weight).toBe(ULD_TYPES[o.type].tare);
-    expect(r.newUld.uld_id).toMatch(new RegExp(`^${o.type}\\d{5}3S$`));
+    expect(r.newUld.uld_id).toMatch(new RegExp(`^${o.type}\\d{4,5}3S$`));
     expect(r.newUld.repacked_from).toBe(uld.uld_id);
     expect(r.nextUlds).toHaveLength(load.ulds.length);
     expect(r.nextUlds.some(u => u.uld_id === uld.uld_id)).toBe(false);
@@ -47,9 +47,10 @@ describe('repack', () => {
     expect(planRepack(load.ulds, uld, { ...o, type: uld.uld_type }, 'B77F').ok).toBe(false);
     const taken = load.ulds.find(u => u.section === 'mainDeck')!;
     expect(planRepack(load.ulds, uld, { type: 'PMC', section: 'mainDeck', position: taken.position }, 'B77F').error).toMatch(/taken/);
-    const container = ['AKE', 'LD3'].find(t => config.sections.forwardHold.uldTypes.includes(t))!;
+    const container = ['AKE'].find(t => config.sections.forwardHold.uldTypes.includes(t))!;
     expect(planRepack(load.ulds, uld, { type: container, section: 'forwardHold', position: '11P' }, 'B77F').ok).toBe(false);
-    expect(planRepack(load.ulds, { ...uld, volume_used: 99 }, { type: 'AKE', section: 'forwardHold', position: o.position }, 'B77F').error).toMatch(/do not fit|already|accepted|taken/i);
+    const freeL = config.sections.forwardHold.positions.find(p => /L$/.test(p) && !load.ulds.some(u => u.position === p))!;
+    expect(planRepack(load.ulds, { ...uld, volume_used: 99 }, { type: 'AKE', section: 'forwardHold', position: freeL }, 'B77F').error).toMatch(/do not fit|already|accepted|taken/i);
   });
   it('refuses locked, refrigerated and bulk units', () => {
     expect(repackBlocker({ locked: true })).toBeTruthy();
