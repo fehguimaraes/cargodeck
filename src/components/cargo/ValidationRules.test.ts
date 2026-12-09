@@ -109,3 +109,48 @@ describe('mergeEnabledRules', () => {
     expect(defaults).toEqual({ a: true, b: true });
   });
 });
+
+describe('dry ice rules', () => {
+  const ice = (kg) => [{ id: 'UN1845', un: 'UN1845', psn: 'Dry ice', hazClass: '9', notoc: true, cao: false, unit: 'kg', packages: 1, netPerPackage: kg, totalNet: kg, pi: '954', erg: '9L' }];
+  const iceUld = (id, position, kg, extra = {}) => uld(id, position, { dg_items: ice(kg), hazmat: true, ...extra });
+  const hold = (id, position, kg, section = 'forwardHold') => iceUld(id, position, kg, { uld_type: 'AKE', section, section_name: section });
+  const ids = (res) => [...res.warnings, ...res.errors, ...res.infos].map(i => i.ruleId);
+
+  it('has the 777F limits: 2300 kg on the main deck, 500 kg across the lower deck', () => {
+    const groups = (AIRCRAFT_CONFIGS['B77F'] as any).dryIceLimits;
+    expect(groups.find(g => g.name === 'Main deck').limit).toBe(2300);
+    expect(groups.find(g => g.name === 'Lower deck').limit).toBe(500);
+  });
+  it('flags dry ice above the main deck limit, and not below it', () => {
+    expect(ids(validateCargoLoad([iceUld('A', 'AL', 1500), iceUld('B', 'BL', 800)], ctx))).not.toContain('dryIceLimit');
+    const over = validateCargoLoad([iceUld('A', 'AL', 1500), iceUld('B', 'BL', 900)], ctx);
+    expect(ids(over)).toContain('dryIceLimit');
+    expect(over.warnings.find(w => w.ruleId === 'dryIceLimit').message).toMatch(/main deck: 2400 kg, limit 2300 kg/);
+  });
+  it('counts the lower holds and the bulk hold together', () => {
+    const near = [hold('A', '11L', 200), hold('B', '41L', 200, 'aftHold')];
+    expect(ids(validateCargoLoad(near, ctx))).not.toContain('dryIceLimit');
+    const over = [...near, hold('C', 'BULK', 150, 'bulk')];
+    expect(ids(validateCargoLoad(over, ctx))).toContain('dryIceLimit');
+  });
+  it('has no limit check for an aircraft without limits', () => {
+    expect(ids(validateCargoLoad([iceUld('A', 'AL', 9000)], { aircraftConfig: { ...AIRCRAFT_CONFIGS['B77F'], dryIceLimits: undefined } }))).not.toContain('dryIceLimit');
+  });
+  it('flags dry ice with chilled cargo but not with frozen goods', () => {
+    const chilled = iceUld('A', 'AL', 50, { category: 'seafood', temp_controlled: true, cargo_description: 'Fresh fish fillets' });
+    const frozen = iceUld('B', 'BL', 50, { category: 'seafood', temp_controlled: true, cargo_description: 'Frozen seafood mix' });
+    expect(ids(validateCargoLoad([chilled], ctx))).toContain('dryIceWithChilled');
+    expect(ids(validateCargoLoad([frozen], ctx))).not.toContain('dryIceWithChilled');
+  });
+  it('flags dry ice in the compartment of live animals, once', () => {
+    const res = validateCargoLoad([iceUld('A', 'AL', 50), animals('B', 'GL')], ctx);
+    expect(ids(res)).toContain('dryIceNearAnimals');
+    expect(ids(res)).not.toContain('aviDgSeparation');
+    expect(ids(validateCargoLoad([hold('A', '11L', 50), animals('B', 'GL')], ctx))).not.toContain('dryIceNearAnimals');
+  });
+  it('can be switched off like the other rules', () => {
+    const off = { ...getDefaultEnabledRules(), dryIceLimit: false };
+    expect(ids(validateCargoLoad([iceUld('A', 'AL', 5000)], ctx, off))).not.toContain('dryIceLimit');
+    expect(getValidationRules().map(r => r.id)).toEqual(expect.arrayContaining(['dryIceLimit', 'dryIceWithChilled', 'dryIceNearAnimals']));
+  });
+});
