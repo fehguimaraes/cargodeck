@@ -20,8 +20,9 @@ import PayloadUtilization from '@/components/cargo/PayloadUtilization';
 import { operatorOf } from '@/components/cargo/ULDOwners';
 import RepackDialog from '@/components/cargo/RepackDialog';
 import LoadingPanel from '@/components/cargo/LoadingPanel';
-import { buildLoadingPlan, stateAt } from '@/components/cargo/Loading';
-import type { LoadingPlan } from '@/components/cargo/Loading';
+import { stateAt } from '@/components/cargo/Loading';
+import { buildLoadingScript, uldsAt, totalAt } from '@/components/cargo/Events';
+import type { LoadingScript } from '@/components/cargo/Events';
 import { initialFlow, issuePlan, revokePlan, beginLoading, setSpeed as setFlowSpeed, advance, elapsedAt, canEdit, reset as resetFlow, PHASE_LABEL } from '@/components/cargo/LoadingFlow';
 import AircraftDiagram from '@/components/cargo/AircraftDiagram';
 import EditableULDList from '@/components/cargo/EditableULDList';
@@ -43,7 +44,8 @@ import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
 
 export default function Dashboard() {
   const [flightData, setFlightData] = useState(null);
-  const [cargoData, setCargoData] = useState(null);
+  // the load as planned; `cargoData` below adds what has happened during the loading
+  const [plannedCargo, setCargoData] = useState(null);
   const [manifestNumber, setManifestNumber] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -52,7 +54,7 @@ export default function Dashboard() {
   
   // The stage of the load: planning, plan issued, loading, complete. Only planning allows edits.
   const [flow, setFlow] = useState(initialFlow);
-  const [loadingPlan, setLoadingPlan] = useState<LoadingPlan | null>(null);
+  const [loadingScript, setLoadingScript] = useState<LoadingScript | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const planning = canEdit(flow);
 
@@ -62,14 +64,30 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, [flow.phase]);
   useEffect(() => {
-    if (flow.phase === 'loading' && loadingPlan) setFlow(f => advance(f, now, loadingPlan.total));
-  }, [now, flow.phase, loadingPlan]);
+    if (flow.phase === 'loading' && loadingScript) setFlow(f => advance(f, now, loadingScript.plan.total));
+  }, [now, flow.phase, loadingScript]);
   useEffect(() => {
-    if (!cargoData) { setFlow(resetFlow()); setLoadingPlan(null); }
-  }, [cargoData]);
+    if (!plannedCargo) { setFlow(resetFlow()); setLoadingScript(null); }
+  }, [plannedCargo]);
 
   const [enabledRules, setEnabledRules] = useState(loadEnabledRules);
   useEffect(() => saveEnabledRules(enabledRules), [enabledRules]);
+
+  // The load as it is now: the plan, plus the events that have happened so far (late cargo, offloads, reweighs)
+  const elapsed = elapsedAt(flow, now);
+  const eventsDone = loadingScript && (flow.phase === 'loading' || flow.phase === 'complete')
+    ? loadingScript.events.filter(e => e.at <= elapsed).length
+    : 0;
+  const cargoData = useMemo(() => {
+    if (!plannedCargo || !loadingScript || eventsDone === 0) return plannedCargo;
+    const ulds = uldsAt(plannedCargo.ulds, loadingScript.events, elapsed);
+    const live = evaluateLoad(ulds, getAircraftConfig(flightData.aircraft_type), enabledRules);
+    return {
+      ...plannedCargo, ulds, totalWeight: live.totalWeight, cgPosition: live.cgPosition,
+      sectionWeights: live.sectionWeights, payloadUtilization: live.payloadUtilization
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plannedCargo, loadingScript, eventsDone, flightData, enabledRules]);
 
   const [config, setConfig] = useState({
     cargoMode: 'mixed',
@@ -78,7 +96,8 @@ export default function Dashboard() {
     manualPayload: '',
     seed: '',
     displayUnit: 'KG',
-    useRealWorldCompanies: true
+    useRealWorldCompanies: true,
+    loadingEvents: 'random' as 'random' | 'none'
   });
 
   // Validation results - recalculated when cargo changes
@@ -182,17 +201,22 @@ export default function Dashboard() {
   const [repackUld, setRepackUld] = useState(null);
 
   const handleIssue = useCallback(() => {
-    if (!cargoData || !flightData) return;
+    if (!plannedCargo || !flightData) return;
     setEditMode(false);
     setRepackUld(null);
-    setLoadingPlan(buildLoadingPlan(cargoData.ulds, getAircraftConfig(flightData.aircraft_type), cargoData.seed));
+    setLoadingScript(buildLoadingScript(
+      plannedCargo.ulds,
+      { aircraftType: flightData.aircraft_type, operator: operatorOf(flightData), origin: flightData.origin, destination: flightData.destination, useRealWorldCompanies: config.useRealWorldCompanies },
+      plannedCargo.seed,
+      config.loadingEvents
+    ));
     setFlow(issuePlan);
-  }, [cargoData, flightData]);
+  }, [plannedCargo, flightData, config.useRealWorldCompanies, config.loadingEvents]);
 
   // what the map shows while the load is being put on board
   const loadStatus = useMemo(
-    () => (loadingPlan && (flow.phase === 'loading' || flow.phase === 'complete') ? stateAt(loadingPlan, elapsedAt(flow, now)).status : null),
-    [loadingPlan, flow, now]
+    () => (loadingScript && (flow.phase === 'loading' || flow.phase === 'complete') ? stateAt(loadingScript.plan, elapsed).status : null),
+    [loadingScript, flow.phase, elapsed]
   );
 
   // The contents of a ULD moved into a new unit: the old ULD is replaced by the new one.
@@ -438,16 +462,16 @@ export default function Dashboard() {
                 <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
                 <LoadingPanel
                   flow={flow}
-                  plan={loadingPlan}
-                  elapsed={elapsedAt(flow, now)}
+                  script={loadingScript}
+                  elapsed={elapsed}
                   unitCount={cargoData.ulds.length}
                   std={flightData.departure_time}
                   hasCargo={!!cargoData}
                   onIssue={handleIssue}
-                  onRevoke={() => { setFlow(revokePlan); setLoadingPlan(null); }}
+                  onRevoke={() => { setFlow(revokePlan); setLoadingScript(null); }}
                   onBegin={() => { const t = Date.now(); setNow(t); setFlow(f => beginLoading(f, t)); }}
                   onSpeed={(speed) => { const t = Date.now(); setNow(t); setFlow(f => setFlowSpeed(f, t, speed)); }}
-                  onReopen={() => { setFlow(resetFlow()); setLoadingPlan(null); }}
+                  onReopen={() => { setFlow(resetFlow()); setLoadingScript(null); }}
                 />
               </div>
               <div className="lg:col-span-2">
