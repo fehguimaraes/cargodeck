@@ -26,7 +26,7 @@ export const COMMODITY_TEMPERATURE: Record<string, { range: string; advisory: st
 };
 
 /** Share of the other temperature-controlled shipments that use an active unit (the rest are passive). */
-export const ACTIVE_UNIT_CHANCE: Record<string, number> = { pharmaceuticals: 0.3 };
+export const ACTIVE_UNIT_CHANCE: Record<string, number> = { pharmaceuticals: 0.5 };
 
 export const isFrozen = (description: string) => FROZEN_COMMODITIES.includes(description);
 

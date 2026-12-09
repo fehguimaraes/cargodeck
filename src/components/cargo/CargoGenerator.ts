@@ -150,7 +150,7 @@ export const generateCargoLoad = ({
           description,
           shipper,
           consignee,
-          awb: generateAWBNumber(draftRng),
+          awb: generateAWBNumber(draftRng, operator),
           dg,
           onDryIce,
           notifiable,

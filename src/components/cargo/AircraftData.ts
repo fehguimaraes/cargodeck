@@ -32,7 +32,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R"],
         rowLayout: true,
         maxWeight: 15000,
-        uldTypes: ["LD7", "LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["P1P", "AKE", "AKH", "AAA"],
         maxUldWeight: 3175
       },
       aftHold: {
@@ -40,7 +40,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "41P", "41L", "41R", "42P", "42L", "42R"],
         rowLayout: true,
         maxWeight: 14000,
-        uldTypes: ["LD7", "LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["P1P", "AKE", "AKH", "AAA"],
         maxUldWeight: 3175
       },
       bulk: {
@@ -71,7 +71,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "14P", "14L", "14R", "15P", "15L", "15R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R", "24P", "24L", "24R", "25P", "25L", "25R"],
         rowLayout: true,
         maxWeight: 20000,
-        uldTypes: ["LD7", "LD3", "LD1", "AKE", "AKH", "AAA"],
+        uldTypes: ["P1P", "AKC", "AKE", "AKH", "AAA"],
         maxUldWeight: 3175
       },
       aftHold: {
@@ -79,7 +79,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "34P", "34L", "34R", "35P", "35L", "35R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R", "44P", "44L", "44R", "45P", "45L", "45R"],
         rowLayout: true,
         maxWeight: 18000,
-        uldTypes: ["LD7", "LD3", "LD1", "AKE", "AKH", "AAA"],
+        uldTypes: ["P1P", "AKC", "AKE", "AKH", "AAA"],
         maxUldWeight: 3175
       },
       bulk: {
@@ -110,7 +110,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "14P", "14L", "14R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R", "24P", "24L", "24R"],
         rowLayout: true,
         maxWeight: 18000,
-        uldTypes: ["LD7", "LD3", "LD1", "AKE", "AKH"],
+        uldTypes: ["P1P", "AKC", "AKE", "AKH"],
         maxUldWeight: 3175
       },
       aftHold: {
@@ -118,7 +118,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "34P", "34L", "34R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R", "44P", "44L", "44R"],
         rowLayout: true,
         maxWeight: 16000,
-        uldTypes: ["LD7", "LD3", "LD1", "AKE", "AKH"],
+        uldTypes: ["P1P", "AKC", "AKE", "AKH"],
         maxUldWeight: 3175
       },
       bulk: {
@@ -149,7 +149,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "14P", "14L", "14R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R", "24P", "24L", "24R"],
         rowLayout: true,
         maxWeight: 16000,
-        uldTypes: ["LD7", "LD3", "AKE"],
+        uldTypes: ["P1P", "AKE"],
         maxUldWeight: 3175
       },
       aftHold: {
@@ -157,7 +157,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "34P", "34L", "34R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R", "44P", "44L", "44R"],
         rowLayout: true,
         maxWeight: 14000,
-        uldTypes: ["LD7", "LD3", "AKE"],
+        uldTypes: ["P1P", "AKE"],
         maxUldWeight: 3175
       },
       bulk: {
@@ -188,7 +188,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R"],
         rowLayout: true,
         maxWeight: 12000,
-        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -196,7 +196,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R"],
         rowLayout: true,
         maxWeight: 8000,
-        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -227,7 +227,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R"],
         rowLayout: true,
         maxWeight: 12000,
-        uldTypes: ["LD7", "LD3", "AKE", "AKH"],
+        uldTypes: ["P1P", "AKE", "AKH"],
         maxUldWeight: 3175
       },
       aftHold: {
@@ -235,7 +235,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R"],
         rowLayout: true,
         maxWeight: 10000,
-        uldTypes: ["LD7", "LD3", "AKE", "AKH"],
+        uldTypes: ["P1P", "AKE", "AKH"],
         maxUldWeight: 3175
       },
       bulk: {
@@ -266,7 +266,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R"],
         rowLayout: true,
         maxWeight: 8000,
-        uldTypes: ["LD3", "LD2", "AKE", "AKH"],
+        uldTypes: ["DPE", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -274,7 +274,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R", "42P", "42L", "42R"],
         rowLayout: true,
         maxWeight: 6000,
-        uldTypes: ["LD3", "LD2", "AKE", "AKH"],
+        uldTypes: ["DPE", "AKE", "AKH"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -305,7 +305,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R"],
         rowLayout: true,
         maxWeight: 5500,
-        uldTypes: ["LD3", "LD2", "AKE"],
+        uldTypes: ["DPE", "AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -313,7 +313,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R"],
         rowLayout: true,
         maxWeight: 4000,
-        uldTypes: ["LD3", "LD2", "AKE"],
+        uldTypes: ["DPE", "AKE"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -344,7 +344,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "21P", "21L", "21R", "22P", "22L", "22R"],
         rowLayout: true,
         maxWeight: 3500,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -352,7 +352,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "41P", "41L", "41R"],
         rowLayout: true,
         maxWeight: 2500,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -383,7 +383,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R"],
         rowLayout: true,
         maxWeight: 8000,
-        uldTypes: ["LD3", "AKE", "AKH"],
+        uldTypes: ["AKE", "AKH"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -391,7 +391,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R"],
         rowLayout: true,
         maxWeight: 6000,
-        uldTypes: ["LD3", "AKE", "AKH"],
+        uldTypes: ["AKE", "AKH"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -422,7 +422,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R", "21P", "21L", "21R", "22P", "22L", "22R", "23P", "23L", "23R"],
         rowLayout: true,
         maxWeight: 10000,
-        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -430,7 +430,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R", "33P", "33L", "33R", "41P", "41L", "41R", "42P", "42L", "42R", "43P", "43L", "43R"],
         rowLayout: true,
         maxWeight: 8000,
-        uldTypes: ["LD3", "AKE", "AKH", "AAA"],
+        uldTypes: ["AKE", "AKH", "AAA"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -453,7 +453,7 @@ export const AIRCRAFT_CONFIGS = {
         name: "Main Deck",
         positions: ["1L", "1R", "2L", "2R", "3L", "3R", "4L", "4R"],
         maxWeight: 10000,
-        uldTypes: ["LD3", "AKE", "DQF"],
+        uldTypes: ["AKE", "DQF"],
         maxUldWeight: 1588
       },
       forwardHold: {
@@ -461,7 +461,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R"],
         rowLayout: true,
         maxWeight: 1800,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -469,7 +469,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R"],
         rowLayout: true,
         maxWeight: 1200,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -492,7 +492,7 @@ export const AIRCRAFT_CONFIGS = {
         name: "Main Deck",
         positions: ["1L", "1R", "2L", "2R", "3L", "3R", "4L", "4R", "5L", "5R"],
         maxWeight: 11000,
-        uldTypes: ["LD3", "AKE", "DQF"],
+        uldTypes: ["AKE", "DQF"],
         maxUldWeight: 1588
       },
       forwardHold: {
@@ -500,7 +500,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["11P", "11L", "11R", "12P", "12L", "12R", "13P", "13L", "13R"],
         rowLayout: true,
         maxWeight: 2000,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       aftHold: {
@@ -508,7 +508,7 @@ export const AIRCRAFT_CONFIGS = {
         positions: ["31P", "31L", "31R", "32P", "32L", "32R"],
         rowLayout: true,
         maxWeight: 1500,
-        uldTypes: ["LD3", "AKE"],
+        uldTypes: ["AKE"],
         maxUldWeight: 1588
       },
       bulk: {
@@ -539,13 +539,12 @@ export const ULD_TYPES = {
   PGA: { name: "PGA Pallet", tare: 140, maxGross: 6800, kind: "pallet", volume: 32.0, dimensions: "606x244x244 cm" },
   AMJ: { name: "AMJ Container", tare: 150, maxGross: 6033, kind: "container", volume: 17.0, dimensions: "318x244x244 cm" },
   DQF: { name: "DQF Container", tare: 85, maxGross: 1588, kind: "container", volume: 3.9, dimensions: "153x156x163 cm" },
-  LD3: { name: "LD3 Container", tare: 70, maxGross: 1588, kind: "container", volume: 4.3, dimensions: "153x156x163 cm" },
-  LD7: { name: "LD7 Pallet", tare: 100, maxGross: 3175, kind: "pallet", volume: 9.5, dimensions: "318x224 cm base (125x88 in), lower deck contour" },
-  LD1: { name: "LD1 Container", tare: 70, maxGross: 1588, kind: "container", volume: 4.9, dimensions: "228x156x163 cm" },
-  LD2: { name: "LD2 Container", tare: 55, maxGross: 1225, kind: "container", volume: 3.4, dimensions: "119x156x163 cm" },
-  AKE: { name: "AKE Container (LD3 equiv)", tare: 75, maxGross: 1588, kind: "container", volume: 4.3, dimensions: "153x156x163 cm" },
-  AKH: { name: "AKH Container (LD3 half)", tare: 55, maxGross: 1134, kind: "container", volume: 3.0, dimensions: "153x156x114 cm" },
-  AAA: { name: "AAA Container (LD1 equiv)", tare: 75, maxGross: 1588, kind: "container", volume: 4.9, dimensions: "228x156x163 cm" },
+  P1P: { name: "P1P Pallet (lower deck)", tare: 100, maxGross: 3175, kind: "pallet", volume: 9.5, dimensions: "318x224 cm base (125x88 in), lower deck contour" },
+  AKC: { name: "AKC Container (LD1 size)", tare: 70, maxGross: 1588, kind: "container", volume: 4.9, dimensions: "228x156x163 cm" },
+  DPE: { name: "DPE Container (LD2 size)", tare: 55, maxGross: 1225, kind: "container", volume: 3.4, dimensions: "119x156x163 cm" },
+  AKE: { name: "AKE Container (LD3 size)", tare: 75, maxGross: 1588, kind: "container", volume: 4.3, dimensions: "153x156x163 cm" },
+  AKH: { name: "AKH Container (LD3 half size)", tare: 55, maxGross: 1134, kind: "container", volume: 3.0, dimensions: "153x156x114 cm" },
+  AAA: { name: "AAA Container (LD1 size)", tare: 75, maxGross: 1588, kind: "container", volume: 4.9, dimensions: "228x156x163 cm" },
   RAP: { name: "RAP Active Reefer Pallet", tare: 650, maxGross: 4500, kind: "pallet", volume: 5.0, active: true, dimensions: "318x244 cm base, insulated" },
   RKN: { name: "RKN Active Reefer Container", tare: 330, maxGross: 1500, kind: "container", volume: 2.8, active: true, dimensions: "153x156x163 cm, insulated" },
   BULK: { name: "Bulk/Loose", tare: 0, maxGross: 99999, volume: 12.0, dimensions: "Variable" }

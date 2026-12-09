@@ -9,7 +9,7 @@ const config = AIRCRAFT_CONFIGS[AC];
 
 const make = (id, section, position, extra = {}) => ({
   uld_id: id,
-  uld_type: section === 'mainDeck' ? 'PMC' : 'LD3',
+  uld_type: section === 'mainDeck' ? 'PMC' : 'AKE',
   position,
   section,
   section_name: config.sections[section].name,
@@ -32,7 +32,7 @@ describe('checkFit', () => {
     const heavy = make('A', 'forwardHold', '11L', { weight: 1600 });
     const res = checkFit(heavy, 'aftHold', config);
     expect(res.ok).toBe(false);
-    expect(res.reason).toMatch(/1588 kg limit of a LD3/);
+    expect(res.reason).toMatch(/1588 kg limit of a AKE/);
   });
 
   it('accepts a compatible section', () => {
@@ -65,7 +65,7 @@ describe('slot options', () => {
   });
 
   it('lets an over-limit ULD be moved within its own section', () => {
-    // the generator can produce e.g. LD7s above the section limit; editing them in place must work
+    // the generator can produce e.g. P1Ps above the section limit; editing them in place must work
     const heavy = make('H', 'forwardHold', '11L', { weight: 2500 });
     const opts = getSlotOptions(heavy, 'forwardHold', [heavy], config);
     expect(opts.find(o => o.position === '12L').available).toBe(true);
@@ -161,7 +161,7 @@ describe('diffValidation', () => {
 
 
 describe('lower hold rows: a pallet or two containers', () => {
-  const pallet = (id, position, extra = {}) => make(id, 'forwardHold', position, { uld_type: 'LD7', weight: 2000, ...extra });
+  const pallet = (id, position, extra = {}) => make(id, 'forwardHold', position, { uld_type: 'P1P', weight: 2000, ...extra });
   const box = (id, position, extra = {}) => make(id, 'forwardHold', position, extra);
 
   it('offers a container only L and R positions, and a pallet only P positions', () => {

@@ -151,7 +151,7 @@ describe('every aircraft', () => {
 
 describe('cold chain rule uses the aircraft layout', () => {
   const uld = (id, section, position, extra = {}) => ({
-    uld_id: id, uld_type: 'LD3', section, section_name: section, position,
+    uld_id: id, uld_type: 'AKE', section, section_name: section, position,
     weight: 500, tare_weight: 70, category: 'general_freight', flags: [], ...extra
   });
   const cold = (id, section, position) => uld(id, section, position, { category: 'pharmaceuticals', temp_controlled: true });

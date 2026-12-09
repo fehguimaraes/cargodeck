@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DG_ENTRIES, DG_BY_ID, DG_COMMODITIES, DRY_ICE_CHANCE, NO_DRY_ICE, LITHIUM_COMMODITIES, LITHIUM_KINDS,
+  DG_ENTRIES, DG_BY_ID, DG_COMMODITIES, FROZEN_ICE_CHANCE, NO_DRY_ICE, LITHIUM_COMMODITIES, LITHIUM_KINDS,
   makeDgLine, buildNotocItems, segregationConflict, pickDgEntry, formatQuantity
 } from './DangerousGoods';
 import type { DgLine } from './DangerousGoods';
 import { CARGO_CATEGORIES } from './CargoCategories';
 import { generateCargoLoad } from './CargoGenerator';
+import { FROZEN_COMMODITIES } from './Refrigeration';
 import { validateCargoLoad, getValidationRules } from './ValidationEngine';
 import { AIRCRAFT_CONFIGS } from './AircraftData';
 import { createRng, DATA_VERSION } from './Random';
@@ -51,7 +52,8 @@ describe('what the generator\'s commodities really are', () => {
   });
 
   it('only puts dry ice and batteries inside commodities that exist', () => {
-    for (const category of Object.keys(DRY_ICE_CHANCE)) expect(CARGO_CATEGORIES[category]).toBeDefined();
+    for (const d of FROZEN_COMMODITIES) expect(descriptions('seafood')).toContain(d);
+    expect(FROZEN_ICE_CHANCE).toBeGreaterThan(0.5);
     for (const d of NO_DRY_ICE) expect(descriptions('seafood')).toContain(d);
     for (const [category, list] of Object.entries(LITHIUM_COMMODITIES)) {
       for (const d of list) expect(descriptions(category), d).toContain(d);

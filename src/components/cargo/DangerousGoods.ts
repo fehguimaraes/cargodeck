@@ -9,6 +9,7 @@
 //
 // Changing any of it changes what a seed generates: bump DATA_VERSION in Random.ts.
 
+import { isFrozen } from './Refrigeration';
 import type { Rng } from './Random';
 
 export interface DgEntry {
@@ -93,8 +94,8 @@ export const DG_COMMODITIES: Record<string, string[]> = {
 // Dangerous goods that travel inside other commodities
 // ---------------------------------------------------------------------------------------------
 
-/** Cold-chain commodities that ship on dry ice, and how often. Live shellfish travel on gel ice, not dry ice. */
-export const DRY_ICE_CHANCE: Record<string, number> = { pharmaceuticals: 0.35, seafood: 0.3 };
+/** Frozen commodities (-18 C or below) ship on dry ice unless they ride in an active unit; chilled goods never do. */
+export const FROZEN_ICE_CHANCE = 0.85;
 export const NO_DRY_ICE = ['Live lobster shipment', 'Live shellfish'];
 
 /** Commodities that contain lithium batteries, and how often. */
@@ -114,8 +115,7 @@ export const pickDgEntry = (category: string, description: string, rng: Rng): Dg
   const own = DG_COMMODITIES[description];
   if (category === 'dangerous_goods' && own) return DG_BY_ID[rng.pick(own)];
 
-  const iceChance = DRY_ICE_CHANCE[category];
-  if (iceChance && !NO_DRY_ICE.includes(description) && rng.chance(iceChance)) return DG_BY_ID['UN1845'];
+  if (isFrozen(description) && !NO_DRY_ICE.includes(description) && rng.chance(FROZEN_ICE_CHANCE)) return DG_BY_ID['UN1845'];
 
   if (LITHIUM_COMMODITIES[category]?.includes(description) && rng.chance(LITHIUM_CHANCE)) {
     return DG_BY_ID[rng.weighted(LITHIUM_KINDS, k => k[1])[0]];

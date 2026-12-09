@@ -3,6 +3,7 @@ import { generateCargoLoad, generateManifestNumber } from './CargoGenerator';
 import { createRng, DATA_VERSION } from './Random';
 import { targetPayload, aircraftPlan } from './PayloadPlanner';
 import { AIRCRAFT_CONFIGS } from './AircraftData';
+import { FROZEN_COMMODITIES } from './Refrigeration';
 
 const SEED = `CD${DATA_VERSION}-7K3QX9AB`;
 const inputs = { aircraftType: 'B77F', totalPayload: 80000, payloadUnit: 'KG' };
@@ -73,9 +74,41 @@ describe('generation fingerprint', () => {
   };
 
   it('is unchanged for the data version', () => {
-    expect(DATA_VERSION).toBe(9);
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('44 ULDs, 80000 kg, d8dd7082');
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { operator: 'BOX' })).toBe('44 ULDs, 80000 kg, 44777e15');
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('36 ULDs, 80000 kg, 15b059ce');
+    expect(DATA_VERSION).toBe(10);
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('39 ULDs, 80000 kg, 60b074f');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { operator: 'BOX' })).toBe('40 ULDs, 79958 kg, f58cfb12');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('42 ULDs, 80000 kg, df73c1e6');
+  });
+});
+
+describe('generator realism', () => {
+  const loads = Array.from({ length: 80 }, (_, i) =>
+    generateCargoLoad({ ...inputs, operator: 'GTI', seed: `CD${DATA_VERSION}-REAL${String(i).padStart(4, '0')}` }));
+  const all = loads.flatMap(l => l.ulds);
+
+  it('uses real ULD type codes and no ULD id for bulk', () => {
+    for (const u of all) {
+      if (u.section === 'bulk') expect(u.uld_id).toBe('BULK');
+      else expect(u.uld_id, u.uld_id).toMatch(/^(PMC|PAG|PLA|PGA|AMJ|P1P|AKE|AKH|AAA|RAP|RKN|DQF|AKC|DPE)\d{4,5}[A-Z0-9]{2}$/);
+    }
+  });
+  it('puts dry ice only with frozen goods, never with chilled ones', () => {
+    for (const u of all) {
+      const ice = (u.dg_items || []).some(d => d.un === 'UN1845');
+      if (ice) expect(FROZEN_COMMODITIES, u.cargo_description).toContain(u.cargo_description);
+      if (u.temp_controlled && !FROZEN_COMMODITIES.includes(u.cargo_description)) expect(ice, u.cargo_description).toBe(false);
+    }
+  });
+  it('rides frozen seafood mostly on dry ice, not in active units', () => {
+    const frozen = all.filter(u => FROZEN_COMMODITIES.includes(u.cargo_description));
+    const active = frozen.filter(u => u.active_cooling).length;
+    const iced = frozen.filter(u => (u.dg_items || []).some(d => d.un === 'UN1845')).length;
+    expect(frozen.length).toBeGreaterThan(10);
+    expect(iced).toBeGreaterThan(active * 2);
+    for (const u of frozen) expect(((u.dg_items || []).some(d => d.un === 'UN1845') ? 1 : 0) + (u.active_cooling ? 1 : 0)).toBe(1);
+  });
+  it('gives most waybills the operator\'s own prefix', () => {
+    const own = all.filter(u => u.awb_number.startsWith('369-')).length;
+    expect(own / all.length).toBeGreaterThan(0.4);
   });
 });

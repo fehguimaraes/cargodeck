@@ -23,7 +23,7 @@ export const SPEEDS = [1, 5, 10, 30] as const;
 /** Seconds to put one unit on board: [min, max] before the weight adjustment. Containers are quicker than pallets. */
 const UNIT_SECONDS: Record<string, [number, number]> = {
   PMC: [90, 150], PAG: [90, 150], PLA: [100, 160], PGA: [200, 300], AMJ: [110, 170], RAP: [130, 190],
-  LD7: [70, 110], LD3: [40, 70], AKE: [40, 70], AKH: [35, 60], AAA: [45, 75], LD1: [45, 75], LD2: [35, 60],
+  P1P: [70, 110], AKE: [40, 70], AKH: [35, 60], AAA: [45, 75], AKC: [45, 75], DPE: [35, 60],
   DQF: [40, 70], RKN: [60, 90]
 };
 const DEFAULT_SECONDS: [number, number] = [80, 130];

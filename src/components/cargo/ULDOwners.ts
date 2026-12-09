@@ -47,13 +47,14 @@ export const pickOwner = (operator: string, rng: Rng): string => {
 
 /**
  * "PMC48213AA": type, a five-digit serial and the owner code. Serials are unique within a load.
- * Bulk loads are not ULDs and keep the BLK prefix.
+ * Bulk loads are not ULDs: the single bulk load is just "BULK", and documents print "-" for it.
  */
 export const makeUldId = (type: string, owner: string, rng: Rng, used: Set<string>): string => {
-  const prefix = type === 'BULK' ? 'BLK' : type;
+  if (type === 'BULK') return 'BULK';
   for (;;) {
-    const serial = String(10000 + rng.int(90000));
-    const id = `${prefix}${serial}${owner}`;
+    // four or five digits, as real serials are
+    const serial = String(1000 + rng.int(99000));
+    const id = `${type}${serial}${owner}`;
     if (!used.has(id)) { used.add(id); return id; }
   }
 };
