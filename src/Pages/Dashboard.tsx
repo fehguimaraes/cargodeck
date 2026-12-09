@@ -18,6 +18,7 @@ import FlightInfoCard from '@/components/cargo/FlightInfoCard';
 import CargoConfigPanel from '@/components/cargo/CargoConfigPanel';
 import PayloadUtilization from '@/components/cargo/PayloadUtilization';
 import { operatorOf } from '@/components/cargo/ULDOwners';
+import RepackDialog from '@/components/cargo/RepackDialog';
 import AircraftDiagram from '@/components/cargo/AircraftDiagram';
 import EditableULDList from '@/components/cargo/EditableULDList';
 import DispatcherRemarks from '@/components/cargo/DispatcherRemarks';
@@ -156,6 +157,17 @@ export default function Dashboard() {
   }, [generateCargo]);
 
   // Handle ULD updates in edit mode (a single ULD, or several when a move swaps two of them)
+  const [repackUld, setRepackUld] = useState(null);
+
+  // The contents of a ULD moved into a new unit: the old ULD is replaced by the new one.
+  const handleRepack = useCallback((oldId, newUld) => {
+    if (!cargoData) return;
+    const newUlds = cargoData.ulds.map(u => (u.uld_id === oldId ? newUld : u));
+    const aircraftConfig = getAircraftConfig(flightData.aircraft_type);
+    const { totalWeight, cgPosition, sectionWeights, payloadUtilization } = evaluateLoad(newUlds, aircraftConfig, enabledRules);
+    setCargoData({ ...cargoData, ulds: newUlds, totalWeight, cgPosition, sectionWeights, payloadUtilization });
+  }, [cargoData, flightData, enabledRules]);
+
   const handleUldUpdate = useCallback((updated) => {
     if (!cargoData) return;
     
@@ -385,7 +397,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
               <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
               <div className="lg:col-span-2">
-                <AircraftDiagram flightData={flightData} cargoData={cargoData} editable={editMode} onMove={handleUldUpdate} enabledRules={enabledRules} displayUnit={config.displayUnit} />
+                <AircraftDiagram flightData={flightData} cargoData={cargoData} editable={editMode} onMove={handleUldUpdate} onSelect={setRepackUld} enabledRules={enabledRules} displayUnit={config.displayUnit} />
               </div>
               <PayloadUtilization cargoData={cargoData} displayUnit={config.displayUnit} />
             </div>
@@ -428,6 +440,7 @@ export default function Dashboard() {
                   displayUnit={config.displayUnit}
                   groupBySection={true}
                   onUldUpdate={handleUldUpdate}
+                  onRepackRequest={setRepackUld}
                   aircraftType={flightData.aircraft_type}
                   editMode={editMode}
                   enabledRules={enabledRules}
@@ -497,6 +510,20 @@ export default function Dashboard() {
           </div>
         )}
       </main>
+
+      {repackUld && cargoData && (
+        <RepackDialog
+          key={repackUld.uld_id}
+          uld={repackUld}
+          ulds={cargoData.ulds}
+          aircraftType={flightData.aircraft_type}
+          operator={operatorOf(flightData)}
+          enabledRules={enabledRules}
+          isOpen={true}
+          onClose={() => setRepackUld(null)}
+          onRepack={handleRepack}
+        />
+      )}
 
       {/* Footer */}
       <footer className="border-t border-slate-800 mt-auto py-4 bg-slate-900/50">
