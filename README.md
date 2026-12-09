@@ -34,6 +34,8 @@ A load goes through stages: **planning** (edit, regenerate, repack), **loading p
 
 These limits are the simulation's own, not any operator's.
 
+![Last Minute Change](docs/lmc.png)
+
 ## Documents
 
 The **Cargo Manifest**, the **NOTOC** and, after changes, the **LMC** are plain ASCII, 80 columns, the way a legacy line printer would put them out. The on-screen preview, print, copy and `.txt` download are all the same text.
