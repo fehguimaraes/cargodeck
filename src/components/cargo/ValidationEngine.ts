@@ -4,6 +4,15 @@ import { calculateZfwCg } from './CenterOfGravity';
 import { areUldsAdjacent } from './Adjacency';
 import { segregationConflict, needsAccess, SEGREGATION_NOTE } from './DangerousGoods';
 import type { DgLine } from './DangerousGoods';
+import { isFrozen } from './Refrigeration';
+
+const iceKg = (u: any): number =>
+  (u.dg_items || []).filter((l: DgLine) => l.un === 'UN1845').reduce((n: number, l: DgLine) => n + l.totalNet, 0);
+/** the only dangerous good in the unit is dry ice */
+const onlyDryIce = (u: any): boolean => {
+  const lines = (u.dg_items || []).filter((l: DgLine) => l.notoc);
+  return lines.length > 0 && lines.every((l: DgLine) => l.un === 'UN1845');
+};
 
 export const VALIDATION_LEVELS = {
   INFO: 'info',
@@ -68,7 +77,7 @@ const RULES = {
     defaultEnabled: true,
     check: (ulds) => {
       const aviUlds = ulds.filter(u => u.category === 'live_animals' || u.flags?.includes('AVI'));
-      const dgUlds = ulds.filter(u => u.hazmat || u.flags?.includes('DG'));
+      const dgUlds = ulds.filter(u => (u.hazmat || u.flags?.includes('DG')) && !onlyDryIce(u));
       
       if (aviUlds.length === 0 || dgUlds.length === 0) return { failed: false };
       
@@ -85,6 +94,65 @@ const RULES = {
         };
       }
       return { failed: false };
+    }
+  },
+  dryIceLimit: {
+    id: 'dryIceLimit',
+    name: 'Dry Ice Limit',
+    description: 'Dry ice (UN1845) gives off carbon dioxide, so the aircraft limits how much of it each group of compartments may carry. The limits are set per aircraft type and can be edited in the aircraft data; the 777F values are one operator\'s, not the manufacturer\'s.',
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds, context) => {
+      const groups = context?.aircraftConfig?.dryIceLimits;
+      if (!groups) return { failed: false };
+      const over = groups
+        .map(g => {
+          const inGroup = ulds.filter(u => g.sections.includes(u.section) && iceKg(u) > 0);
+          return { g, inGroup, kg: inGroup.reduce((n, u) => n + iceKg(u), 0) };
+        })
+        .filter(x => x.kg > x.g.limit);
+      return over.length > 0 ? {
+        failed: true,
+        message: over.map(x => `Dry ice in the ${x.g.name.toLowerCase()}: ${Math.round(x.kg)} kg, limit ${x.g.limit} kg`).join('; '),
+        affectedUlds: over.flatMap(x => x.inGroup.map(u => u.uld_id))
+      } : { failed: false };
+    }
+  },
+  dryIceWithChilled: {
+    id: 'dryIceWithChilled',
+    name: 'Dry Ice with Chilled Cargo',
+    description: 'Dry ice is for frozen goods. In a unit with chilled cargo (for example +2 to +8 C) it freezes or damages the goods.',
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds) => {
+      const violations = ulds.filter(u => iceKg(u) > 0 && u.temp_controlled && u.category !== 'live_animals' && !isFrozen(u.cargo_description || ''));
+      return violations.length > 0 ? {
+        failed: true,
+        message: `Dry ice with chilled cargo: ${violations.map(u => `${u.uld_id} (${u.cargo_description})`).join(', ')}`,
+        affectedUlds: violations.map(u => u.uld_id)
+      } : { failed: false };
+    }
+  },
+  dryIceNearAnimals: {
+    id: 'dryIceNearAnimals',
+    name: 'Dry Ice near Live Animals',
+    description: 'Dry ice gives off carbon dioxide, which is dangerous for live animals. Keep it out of the compartment that carries them (and always out of the same unit).',
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds) => {
+      const animals = ulds.filter(u => u.category === 'live_animals' || u.flags?.includes('AVI'));
+      const ice = ulds.filter(u => iceKg(u) > 0);
+      if (animals.length === 0 || ice.length === 0) return { failed: false };
+      const sections = new Set(animals.map(u => u.section));
+      const near = ice.filter(u => sections.has(u.section) || animals.some(a => a.uld_id === u.uld_id));
+      return near.length > 0 ? {
+        failed: true,
+        message: `Dry ice in a compartment with live animals: ${near.map(u => `${u.uld_id} (${u.position})`).join(', ')}`,
+        affectedUlds: [...near.map(u => u.uld_id), ...animals.filter(a => sections.has(a.section) && near.some(n => n.section === a.section)).map(a => a.uld_id)]
+      } : { failed: false };
     }
   },
   dgSegregation: {

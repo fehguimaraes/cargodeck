@@ -558,6 +558,14 @@ export const ULD_TYPES = {
   bothHolds: 'LWR FWD + AFT LOW', bulk: 'BULK HEAT OFF'
 };
 (AIRCRAFT_CONFIGS.B77F as any).cgEnvelope = PMDG_777F_ENVELOPE;
+// Dry ice (UN1845) limits, in kg, by group of compartments. Editable. The 777F values are one
+// operator's limits, not the manufacturer's: 2,300 kg on the main deck, and up to 500 kg in total
+// across the lower deck compartments (the bulk hold is counted with them: assumed, not stated).
+// An aircraft without `dryIceLimits` has no dry ice limit check.
+(AIRCRAFT_CONFIGS.B77F as any).dryIceLimits = [
+  { name: 'Main deck', sections: ['mainDeck'], limit: 2300 },
+  { name: 'Lower deck', sections: ['forwardHold', 'aftHold', 'bulk'], limit: 500 }
+];
 
 for (const config of Object.values<any>(AIRCRAFT_CONFIGS)) {
   for (const [key, section] of Object.entries<any>(config.sections)) {
