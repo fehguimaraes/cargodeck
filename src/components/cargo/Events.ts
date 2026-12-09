@@ -34,6 +34,20 @@ export interface LoadingEvent {
   newWeight?: number;
   /** change to the cargo weight, kg (negative when something comes off) */
   weightDelta: number;
+  /** facts for the LMC */
+  action: 'ADD' | 'REMOVE' | 'REWEIGH';
+  position: string;
+  section: string;
+  section_name: string;
+  description: string;
+  awb: string;
+  /** weight before and after, kg */
+  from: number;
+  to: number;
+  /** why (offloads); for the others a short fixed text */
+  reason: string;
+  /** does the unit carry dangerous goods that go on the NOTOC? */
+  dg: boolean;
   /** the plan's total time once this has happened, so the estimate can move like it would at the ramp */
   totalAfter: number;
 }
@@ -65,6 +79,11 @@ const OFFLOAD_REASONS = {
   customs: 'customs hold',
   cold: 'cold chain broken while waiting at the ramp'
 };
+
+const facts = (uld: any, action: 'ADD' | 'REMOVE' | 'REWEIGH', from: number, to: number, reason: string) => ({
+  action, position: uld.position, section: uld.section, section_name: uld.section_name, description: uld.cargo_description,
+  awb: uld.awb_number, from, to, reason, dg: (uld.dg_items || []).some(d => d.notoc)
+});
 
 const kg = (n: number) => `${Math.round(n).toLocaleString('en-US')} kg`;
 const positionKeys = (ulds: any[]) => ulds.map(u => `${u.section}:${u.position}`);
@@ -172,6 +191,7 @@ export const buildLoadingScript = (
           const added = addStep(plan, uld, at, unitSeconds(uld, rng));
           event = {
             id: `ev${index + 1}`, at, type: 'late_uld', uld_id: uld.uld_id, uld, weightDelta: uld.weight, totalAfter: 0,
+            ...facts(uld, 'ADD', 0, uld.weight, 'LATE ARRIVAL AFTER THE PLAN WAS ISSUED'),
             title: 'Late cargo',
             detail: `${uld.uld_id} (${uld.cargo_description}, ${kg(uld.weight)}, AWB ${uld.awb_number}) arrived after the plan was issued. Loading it at ${uld.position} (${uld.section_name}).`
           };
@@ -179,10 +199,12 @@ export const buildLoadingScript = (
         }
       } else if (kind === 'offload' && pending.length > 1) {
         const uld = rng.pick(pending);
+        const reason = offloadReason(uld, rng);
         event = {
           id: `ev${index + 1}`, at, type: 'offload', uld_id: uld.uld_id, weightDelta: -uld.weight, totalAfter: 0,
+          ...facts(uld, 'REMOVE', uld.weight, 0, reason),
           title: 'Offload',
-          detail: `${uld.uld_id} (${uld.cargo_description}, ${kg(uld.weight)}) at ${uld.position} is not to be loaded: ${offloadReason(uld, rng)}.`
+          detail: `${uld.uld_id} (${uld.cargo_description}, ${kg(uld.weight)}) at ${uld.position} is not to be loaded: ${reason}.`
         };
         plan = removeStep(plan, uld.uld_id, at);
       } else if (kind === 'reweigh' && pending.length > 0) {
@@ -196,6 +218,7 @@ export const buildLoadingScript = (
         if (uld.weight + delta > 0) {
           event = {
             id: `ev${index + 1}`, at, type: 'reweigh', uld_id: uld.uld_id, newWeight: uld.weight + delta, weightDelta: delta, totalAfter: 0,
+            ...facts(uld, 'REWEIGH', uld.weight, uld.weight + delta, 'ACTUAL WEIGHT DIFFERS FROM THE DECLARED ONE'),
             title: 'Reweigh',
             detail: `${uld.uld_id} (${uld.cargo_description}) at ${uld.position} weighs ${kg(uld.weight + delta)}, declared ${kg(uld.weight)} (${delta > 0 ? '+' : '-'}${Math.abs(delta)} kg). The weight is corrected.`
           };

@@ -9,6 +9,9 @@ import { partLabel } from './ShipmentInfo';
 import { buildNotocItems, SEGREGATION_NOTE } from './DangerousGoods';
 import { buildSegregationReport } from './SegregationReport';
 import { shcFor } from './SpecialHandling';
+import { LMC_WEIGHT_LIMIT, LMC_CG_LIMIT } from './Lmc';
+import type { Lmc } from './Lmc';
+import { formatClock } from './Loading';
 import { WIDTH, ascii, left, right, rule, split, wrap, list, dayCode, zuluTime } from './TextFormat';
 
 export type TextUnit = 'KG' | 'LBS';
@@ -21,6 +24,8 @@ export interface TextDocumentInput {
   now?: Date;
   /** where the load is in its stages (PLANNING, LOADING PLAN ISSUED, LOADING, LOADING COMPLETE) */
   status?: string;
+  /** the LMC, when there is one: the manifest and the NOTOC point to it */
+  lmc?: Lmc | null;
 }
 
 const unitOf = (unit?: string): TextUnit => (String(unit || 'KG').toUpperCase() === 'LBS' ? 'LBS' : 'KG');
@@ -62,7 +67,7 @@ const emptyPositions = (section: any, ulds: any[]): string[] => {
   return rows;
 };
 
-export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
+export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status, lmc }: TextDocumentInput): string => {
   const unit = unitOf(unitRaw);
   const config = getAircraftConfig(flightData.aircraft_type);
   const ulds: any[] = cargoData.ulds || [];
@@ -76,6 +81,7 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
   out.push(`UNITS ${unit}${cargoData.seed ? `  SEED ${cargoData.seed}` : ''}  PREPARED BY: CARGODECK (SIMULATION)`);
   out.push(`ISSUED ${dayCode(now)} ${zuluTime(now)}`);
   if (status) out.push(`STATUS ${ascii(status)}`);
+  if (lmc) out.push(`LMC ISSUED: ${lmc.changes.length} CHANGE(S) AFTER THE PLAN. SEE LMC.`);
   out.push(rule('', '='));
 
   // Shipment index, in order of first appearance on the loading list
@@ -160,7 +166,7 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
 
 const fit21 = (text: string) => ascii(text).slice(0, 80 - 4 - 10 - 6 - 3 - CONTENT_WIDTH - 5);
 
-export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
+export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status, lmc }: TextDocumentInput): string => {
   const config = getAircraftConfig(flightData.aircraft_type);
   const ulds: any[] = cargoData.ulds || [];
   const live = buildNotocItems(ulds);
@@ -176,6 +182,7 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
   out.push(...flightLine(flightData, now));
   out.push(`UNITS ${unitOf(unitRaw)}${cargoData.seed ? `  SEED ${cargoData.seed}` : ''}`);
   if (status) out.push(`STATUS ${ascii(status)}`);
+  if (lmc?.notocRevision) out.push('REVISED NOTOC: DANGEROUS GOODS CHANGED AFTER THE PLAN. SEE LMC.');
   out.push(rule('', '='));
 
   out.push(rule('DANGEROUS GOODS'));
@@ -234,3 +241,60 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
 };
 
 export const DOCUMENT_WIDTH = WIDTH;
+
+
+/** The Last Minute Change: what changed after the loading plan was issued, and what it means. */
+export const renderLmc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), lmc }: TextDocumentInput): string => {
+  const unit = unitOf(unitRaw);
+  const w = (kg: number) => String(weightIn(kg, unit));
+  const signed = (kg: number) => `${kg > 0 ? '+' : kg < 0 ? '-' : ''}${Math.abs(weightIn(kg, unit))}`;
+  const out: string[] = [];
+
+  out.push(split('CARGODECK - LAST MINUTE CHANGE (LMC)', manifestNumber || ''));
+  out.push('SIMULATION DOCUMENT - NOT FOR REAL OPERATIONS');
+  out.push(rule('', '='));
+  out.push(...flightLine(flightData, now));
+  out.push(`UNITS ${unit}${cargoData?.seed ? `  SEED ${cargoData.seed}` : ''}`);
+  out.push(`ISSUED ${dayCode(now)} ${zuluTime(now)}`);
+  out.push(rule('', '='));
+
+  if (!lmc) {
+    out.push('NO CHANGES AFTER THE LOADING PLAN WAS ISSUED.');
+    out.push('*** END OF LMC ***');
+    return out.join('\n') + '\n';
+  }
+
+  out.push(rule('CHANGES'));
+  out.push(`${left('NO', 2)} ${left('TIME', 5)} ${left('ACTION', 7)} ${left('ULD', 10)} ${left('POS', 4)} ${right('WAS', 7)} ${right('NOW', 7)} ${right('DELTA', 7)}`);
+  lmc.changes.forEach((c, i) => {
+    out.push(`${left(String(i + 1).padStart(2, '0'), 2)} ${left(formatClock(c.at), 5)} ${left(c.action, 7)} ${left(c.uld_id, 10)} ${left(c.position, 4)} ${right(w(c.from), 7)} ${right(w(c.to), 7)} ${right(signed(c.to - c.from), 7)}`);
+    out.push(...wrap(`${c.description}  AWB ${c.awb}${c.dg ? '  DG' : ''}`, '   ', '   '));
+    out.push(...wrap(`REASON: ${c.reason}`, '   ', '   '));
+  });
+
+  out.push(rule('WEIGHT AND BALANCE'));
+  out.push(`  CARGO AS PLANNED ........ ${right(w(lmc.plannedWeight), 7)} ${unit}`);
+  out.push(`  CARGO NOW ............... ${right(w(lmc.currentWeight), 7)} ${unit}`);
+  out.push(`  CHANGE (NET) ............ ${right(signed(lmc.weightDelta), 7)} ${unit}`);
+  out.push(`  ZFW CG AS PLANNED ....... ${right(lmc.plannedCg.toFixed(1), 7)} PCT MAC`);
+  out.push(`  ZFW CG NOW .............. ${right(lmc.currentCg.toFixed(1), 7)} PCT MAC`);
+  out.push(`  CG SHIFT ................ ${right(`${Math.abs(lmc.cgShift) >= 0.05 ? (lmc.cgShift > 0 ? '+' : '-') : ''}${Math.abs(lmc.cgShift).toFixed(1)}`, 7)} PCT MAC`);
+  if (cargoData?.cgSource) out.push(...wrap(`CG SOURCE: ${cargoData.cgSource}.`, '  ', '  '));
+
+  out.push(rule('ACTION'));
+  if (lmc.releaseRequired) {
+    out.push('*** NEW RELEASE REQUIRED ***');
+    lmc.reasons.forEach(r => out.push(...wrap(r, '- ', '  ')));
+    out.push(...wrap(`PLAN AGAIN IN SIMBRIEF WITH A PAYLOAD OF ${w(lmc.currentWeight)} ${unit}.`));
+  } else {
+    out.push(...wrap(`NO NEW RELEASE REQUIRED: WITHIN ${LMC_WEIGHT_LIMIT} KG AND ${LMC_CG_LIMIT.toFixed(1)} PCT MAC OF THE LOAD ISSUED. THE LOAD NOW IS THE ONE ABOVE.`));
+  }
+  if (lmc.notocRevision) out.push(...wrap('DANGEROUS GOODS ARE AFFECTED: A REVISED NOTOC IS REQUIRED.'));
+  out.push(...wrap('LIMITS ARE THE SIMULATION\'S OWN, NOT AN OPERATOR\'S.'));
+
+  out.push(rule('', '='));
+  out.push('LOADING SUPERVISOR: ______________________  DATE/TIME: ______________');
+  out.push('CAPTAIN:            ______________________  DATE/TIME: ______________');
+  out.push('*** END OF LMC ***');
+  return out.join('\n') + '\n';
+};

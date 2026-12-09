@@ -19,6 +19,7 @@ import CargoConfigPanel from '@/components/cargo/CargoConfigPanel';
 import PayloadUtilization from '@/components/cargo/PayloadUtilization';
 import { operatorOf } from '@/components/cargo/ULDOwners';
 import RepackDialog from '@/components/cargo/RepackDialog';
+import { buildLmc } from '@/components/cargo/Lmc';
 import LoadingPanel from '@/components/cargo/LoadingPanel';
 import { stateAt } from '@/components/cargo/Loading';
 import { buildLoadingScript, uldsAt, totalAt } from '@/components/cargo/Events';
@@ -88,6 +89,14 @@ export default function Dashboard() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plannedCargo, loadingScript, eventsDone, flightData, enabledRules]);
+
+  const lmc = useMemo(
+    () => (plannedCargo && loadingScript && eventsDone > 0
+      ? buildLmc(plannedCargo.ulds, loadingScript.events, elapsed, getAircraftConfig(flightData.aircraft_type))
+      : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plannedCargo, loadingScript, eventsDone, flightData]
+  );
 
   const [config, setConfig] = useState({
     cargoMode: 'mixed',
@@ -310,6 +319,7 @@ export default function Dashboard() {
                   displayUnit={config.displayUnit?.toLowerCase() as 'kg' | 'lbs'}
                   scenarioNote={cargoData.scenarioNote}
                   status={PHASE_LABEL[flow.phase]}
+                  lmc={lmc}
                 />
                 <Button 
                   variant="outline" 
@@ -464,6 +474,7 @@ export default function Dashboard() {
                   flow={flow}
                   script={loadingScript}
                   elapsed={elapsed}
+                  lmc={lmc}
                   unitCount={cargoData.ulds.length}
                   std={flightData.departure_time}
                   hasCargo={!!cargoData}
