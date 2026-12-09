@@ -7,6 +7,7 @@ import type { LoadingScript } from './Events';
 import { totalAt } from './Events';
 import { PHASE_LABEL } from './LoadingFlow';
 import type { Flow } from './LoadingFlow';
+import type { Lmc } from './Lmc';
 import { epochToDate, utcClock } from './FlightFormat';
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   script: LoadingScript | null;
   /** simulated seconds of loading done */
   elapsed: number;
+  /** the changes since the plan was issued, if any */
+  lmc?: Lmc | null;
   unitCount: number;
   std?: unknown;
   hasCargo: boolean;
@@ -25,7 +28,7 @@ interface Props {
 }
 
 /** The stage of the load, with the controls for the next one and the progress of the loading. */
-export default function LoadingPanel({ flow, script, elapsed, unitCount, std, hasCargo, onIssue, onRevoke, onBegin, onSpeed, onReopen }: Props) {
+export default function LoadingPanel({ flow, script, elapsed, lmc, unitCount, std, hasCargo, onIssue, onRevoke, onBegin, onSpeed, onReopen }: Props) {
   if (!hasCargo) return null;
   const plan = script ? script.plan : null;
   const state = plan ? stateAt(plan, elapsed) : null;
@@ -91,6 +94,18 @@ export default function LoadingPanel({ flow, script, elapsed, unitCount, std, ha
                     <span className="font-semibold">{e.title}.</span> {e.detail}
                   </div>
                 ))}
+              </div>
+            )}
+            {lmc && (
+              <div
+                className={`rounded border p-2 text-xs ${lmc.releaseRequired ? 'border-red-500/60 bg-red-500/10 text-red-200' : 'border-slate-600 bg-slate-800 text-slate-200'}`}
+                data-testid="lmc-status"
+                data-release-required={lmc.releaseRequired}
+              >
+                <p className="font-semibold">{lmc.releaseRequired ? 'New release required' : 'LMC issued: no new release needed'}</p>
+                {lmc.reasons.map(r => <p key={r}>{r.toLowerCase()}</p>)}
+                {lmc.notocRevision && <p>Dangerous goods changed: revised NOTOC required.</p>}
+                <p className="text-slate-400">See the LMC under Documents.</p>
               </div>
             )}
             {flow.phase === 'complete' && (
