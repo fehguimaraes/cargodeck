@@ -1,4 +1,4 @@
-import { formatDuration } from './FlightFormat';
+import { formatDuration, flightLevel } from './FlightFormat';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -90,14 +90,14 @@ export default function FlightInfoCard({ flightData, displayUnit = 'KG' }) {
             </div>
           )}
           
-          {flightData.cruise_altitude && (
+          {flightLevel(flightData.cruise_altitude) && (
             <div className="bg-slate-800/50 rounded-lg p-3">
               <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
                 <Route className="w-3 h-3" />
                 CRUISE
               </div>
               <p className="text-lg font-bold text-white font-mono">
-                FL{flightData.cruise_altitude.toString().replace(/^0+/, '')}
+                {flightLevel(flightData.cruise_altitude)}
               </p>
             </div>
           )}
