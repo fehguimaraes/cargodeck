@@ -118,7 +118,7 @@ export type UnitStatus = 'pending' | 'loading' | 'loaded';
 
 export interface LoadingState {
   elapsed: number;
-  /** 0 to 1: the share of the work done (by the time the units take) */
+  /** 0 to 1: elapsed time over the total, so it agrees with the clock */
   progress: number;
   done: boolean;
   status: Record<string, UnitStatus>;
@@ -133,16 +133,14 @@ export interface LoadingState {
 export const stateAt = (plan: LoadingPlan, elapsed: number): LoadingState => {
   const t = Math.max(0, Math.min(elapsed, plan.total));
   const status: Record<string, UnitStatus> = {};
-  let loaded = 0, loading = 0, pending = 0, workDone = 0, work = 0;
+  let loaded = 0, loading = 0, pending = 0;
   for (const step of plan.steps) {
-    const length = step.end - step.start;
-    work += length;
-    if (t >= step.end) { status[step.uld_id] = 'loaded'; loaded++; workDone += length; }
-    else if (t >= step.start) { status[step.uld_id] = 'loading'; loading++; workDone += t - step.start; }
+    if (t >= step.end) { status[step.uld_id] = 'loaded'; loaded++; }
+    else if (t >= step.start) { status[step.uld_id] = 'loading'; loading++; }
     else { status[step.uld_id] = 'pending'; pending++; }
   }
   return {
-    elapsed: t, progress: work > 0 ? workDone / work : 1, done: t >= plan.total, status,
+    elapsed: t, progress: plan.total > 0 ? t / plan.total : 1, done: t >= plan.total, status,
     loaded, loading, pending, remaining: Math.max(0, plan.total - t)
   };
 };

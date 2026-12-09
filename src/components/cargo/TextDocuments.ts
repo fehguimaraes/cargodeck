@@ -19,6 +19,8 @@ export interface TextDocumentInput {
   manifestNumber?: string | null;
   unit?: string;
   now?: Date;
+  /** where the load is in its stages (PLANNING, LOADING PLAN ISSUED, LOADING, LOADING COMPLETE) */
+  status?: string;
 }
 
 const unitOf = (unit?: string): TextUnit => (String(unit || 'KG').toUpperCase() === 'LBS' ? 'LBS' : 'KG');
@@ -60,7 +62,7 @@ const emptyPositions = (section: any, ulds: any[]): string[] => {
   return rows;
 };
 
-export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date() }: TextDocumentInput): string => {
+export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
   const unit = unitOf(unitRaw);
   const config = getAircraftConfig(flightData.aircraft_type);
   const ulds: any[] = cargoData.ulds || [];
@@ -73,6 +75,7 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
   out.push(...flightLine(flightData, now));
   out.push(`UNITS ${unit}${cargoData.seed ? `  SEED ${cargoData.seed}` : ''}  PREPARED BY: CARGODECK (SIMULATION)`);
   out.push(`ISSUED ${dayCode(now)} ${zuluTime(now)}`);
+  if (status) out.push(`STATUS ${ascii(status)}`);
   out.push(rule('', '='));
 
   // Shipment index, in order of first appearance on the loading list
@@ -156,7 +159,7 @@ export const renderManifest = ({ flightData, cargoData, manifestNumber, unit: un
 
 const fit21 = (text: string) => ascii(text).slice(0, 80 - 4 - 10 - 6 - 3 - CONTENT_WIDTH - 5);
 
-export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date() }: TextDocumentInput): string => {
+export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
   const config = getAircraftConfig(flightData.aircraft_type);
   const ulds: any[] = cargoData.ulds || [];
   const live = buildNotocItems(ulds);
@@ -171,6 +174,7 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
   out.push(rule('', '='));
   out.push(...flightLine(flightData, now));
   out.push(`UNITS ${unitOf(unitRaw)}${cargoData.seed ? `  SEED ${cargoData.seed}` : ''}`);
+  if (status) out.push(`STATUS ${ascii(status)}`);
   out.push(rule('', '='));
 
   out.push(rule('DANGEROUS GOODS'));

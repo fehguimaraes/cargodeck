@@ -43,7 +43,7 @@ const VERDICT_STYLE = {
   same: 'ring-2 ring-slate-300'
 };
 
-function Cell({ sectionKey, cell, unit, editable, dragging, verdict, onSelect }: any) {
+function Cell({ sectionKey, cell, unit, editable, dragging, verdict, onSelect, status }: any) {
   const id = `${sectionKey}:${cell.position}`;
   const drag = useDraggable({ id, disabled: !editable || !cell.uld || cell.uld.locked });
   const drop = useDroppable({ id });
@@ -52,13 +52,14 @@ function Cell({ sectionKey, cell, unit, editable, dragging, verdict, onSelect }:
   const style = `${LANE_STYLE[cell.lane]} ${KIND_STYLE[cellKind(cell.uld)]} rounded-sm w-10 min-h-[22px] flex items-center justify-center text-[10px] font-mono ${cell.lane === 'both' ? 'min-h-[46px]' : ''}`
     + ` ${canDrag ? 'cursor-grab touch-none' : 'cursor-default'}`
     + (drag.isDragging ? ' opacity-40' : '')
+    + (status === 'pending' ? ' opacity-40 grayscale' : status === 'loading' ? ' ring-2 ring-amber-400 animate-pulse' : '')
     + (dragging && verdict ? ` ${VERDICT_STYLE[verdict.verdict]}` : '')
     + (drop.isOver && verdict && verdict.verdict !== 'invalid' && verdict.verdict !== 'same' ? ' brightness-125' : '');
   const node = (
     <div ref={setRef} {...(canDrag ? { ...drag.listeners, ...drag.attributes } : {})}
       onClick={() => { if (editable && cell.uld && !dragging && onSelect) onSelect(cell.uld); }}
-      data-position={cell.position} data-section={sectionKey} data-state={cell.uld ? 'occupied' : 'empty'} className={style}>
-      {cell.position}
+      data-position={cell.position} data-section={sectionKey} data-state={cell.uld ? 'occupied' : 'empty'} data-load={status || undefined} className={style}>
+      {cell.position}{status === 'loaded' ? ' \u2713' : ''}
     </div>
   );
   return (
@@ -73,7 +74,7 @@ function Cell({ sectionKey, cell, unit, editable, dragging, verdict, onSelect }:
   );
 }
 
-export default function PositionMap({ flightData, cargoData, displayUnit = 'KG', editable = false, onMove = null, onSelect = null, enabledRules = null }) {
+export default function PositionMap({ flightData, cargoData, displayUnit = 'KG', editable = false, onMove = null, onSelect = null, enabledRules = null, loadStatus = null }) {
   const config = getAircraftConfig(flightData?.aircraft_type);
   const ulds = cargoData.ulds || [];
   const sections = buildPositionMap(config, ulds);
@@ -136,7 +137,7 @@ export default function PositionMap({ flightData, cargoData, displayUnit = 'KG',
                     <div className="grid grid-rows-2 gap-0.5">
                       {column.cells.map(cell => (
                         <Cell key={cell.position} sectionKey={section.key} cell={cell} unit={displayUnit}
-                          editable={editable} onSelect={onSelect} dragging={!!active} verdict={verdicts[`${section.key}:${cell.position}`]} />
+                          editable={editable} onSelect={onSelect} status={cell.uld && loadStatus ? loadStatus[cell.uld.uld_id] : undefined} dragging={!!active} verdict={verdicts[`${section.key}:${cell.position}`]} />
                       ))}
                     </div>
                   </div>
@@ -154,6 +155,7 @@ export default function PositionMap({ flightData, cargoData, displayUnit = 'KG',
           <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm bg-cyan-600/70" /> Temp</span>
           <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm bg-green-600/70" /> Live animals</span>
           <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm bg-red-600/70" /> Dangerous goods</span>
+          {loadStatus && <span>Loaded &#10003; · loading (pulsing) · pending (dimmed)</span>}
           <span>FWD &larr; nose · R side top</span>
         </div>
       </div>

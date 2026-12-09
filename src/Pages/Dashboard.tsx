@@ -19,6 +19,10 @@ import CargoConfigPanel from '@/components/cargo/CargoConfigPanel';
 import PayloadUtilization from '@/components/cargo/PayloadUtilization';
 import { operatorOf } from '@/components/cargo/ULDOwners';
 import RepackDialog from '@/components/cargo/RepackDialog';
+import LoadingPanel from '@/components/cargo/LoadingPanel';
+import { buildLoadingPlan, stateAt } from '@/components/cargo/Loading';
+import type { LoadingPlan } from '@/components/cargo/Loading';
+import { initialFlow, issuePlan, revokePlan, beginLoading, setSpeed as setFlowSpeed, advance, elapsedAt, canEdit, reset as resetFlow, PHASE_LABEL } from '@/components/cargo/LoadingFlow';
 import AircraftDiagram from '@/components/cargo/AircraftDiagram';
 import EditableULDList from '@/components/cargo/EditableULDList';
 import DispatcherRemarks from '@/components/cargo/DispatcherRemarks';
@@ -46,6 +50,24 @@ export default function Dashboard() {
   const [selectedScenario, setSelectedScenario] = useState(null);
   const [selectedPreset, setSelectedPreset] = useState(null);
   
+  // The stage of the load: planning, plan issued, loading, complete. Only planning allows edits.
+  const [flow, setFlow] = useState(initialFlow);
+  const [loadingPlan, setLoadingPlan] = useState<LoadingPlan | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const planning = canEdit(flow);
+
+  useEffect(() => {
+    if (flow.phase !== 'loading') return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [flow.phase]);
+  useEffect(() => {
+    if (flow.phase === 'loading' && loadingPlan) setFlow(f => advance(f, now, loadingPlan.total));
+  }, [now, flow.phase, loadingPlan]);
+  useEffect(() => {
+    if (!cargoData) { setFlow(resetFlow()); setLoadingPlan(null); }
+  }, [cargoData]);
+
   const [enabledRules, setEnabledRules] = useState(loadEnabledRules);
   useEffect(() => saveEnabledRules(enabledRules), [enabledRules]);
 
@@ -159,6 +181,20 @@ export default function Dashboard() {
   // Handle ULD updates in edit mode (a single ULD, or several when a move swaps two of them)
   const [repackUld, setRepackUld] = useState(null);
 
+  const handleIssue = useCallback(() => {
+    if (!cargoData || !flightData) return;
+    setEditMode(false);
+    setRepackUld(null);
+    setLoadingPlan(buildLoadingPlan(cargoData.ulds, getAircraftConfig(flightData.aircraft_type), cargoData.seed));
+    setFlow(issuePlan);
+  }, [cargoData, flightData]);
+
+  // what the map shows while the load is being put on board
+  const loadStatus = useMemo(
+    () => (loadingPlan && (flow.phase === 'loading' || flow.phase === 'complete') ? stateAt(loadingPlan, elapsedAt(flow, now)).status : null),
+    [loadingPlan, flow, now]
+  );
+
   // The contents of a ULD moved into a new unit: the old ULD is replaced by the new one.
   const handleRepack = useCallback((oldId, newUld) => {
     if (!cargoData) return;
@@ -237,7 +273,8 @@ export default function Dashboard() {
                   <Label htmlFor="edit-mode" className="text-xs text-slate-400 cursor-pointer">Edit</Label>
                   <Switch 
                     id="edit-mode"
-                    checked={editMode}
+                    checked={editMode && planning}
+                    disabled={!planning}
                     onCheckedChange={setEditMode}
                   />
                 </div>
@@ -248,10 +285,12 @@ export default function Dashboard() {
                   manifestNumber={manifestNumber}
                   displayUnit={config.displayUnit?.toLowerCase() as 'kg' | 'lbs'}
                   scenarioNote={cargoData.scenarioNote}
+                  status={PHASE_LABEL[flow.phase]}
                 />
                 <Button 
                   variant="outline" 
                   onClick={regenerateCargo}
+                  disabled={!planning}
                   className="border-slate-600 text-slate-300 hover:bg-slate-800"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
@@ -395,9 +434,24 @@ export default function Dashboard() {
           <div className="space-y-6">
             {/* Top Section - Flight Info and Summary */}
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-              <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
+              <div className="space-y-6">
+                <FlightInfoCard flightData={flightData} displayUnit={config.displayUnit} />
+                <LoadingPanel
+                  flow={flow}
+                  plan={loadingPlan}
+                  elapsed={elapsedAt(flow, now)}
+                  unitCount={cargoData.ulds.length}
+                  std={flightData.departure_time}
+                  hasCargo={!!cargoData}
+                  onIssue={handleIssue}
+                  onRevoke={() => { setFlow(revokePlan); setLoadingPlan(null); }}
+                  onBegin={() => { const t = Date.now(); setNow(t); setFlow(f => beginLoading(f, t)); }}
+                  onSpeed={(speed) => { const t = Date.now(); setNow(t); setFlow(f => setFlowSpeed(f, t, speed)); }}
+                  onReopen={() => { setFlow(resetFlow()); setLoadingPlan(null); }}
+                />
+              </div>
               <div className="lg:col-span-2">
-                <AircraftDiagram flightData={flightData} cargoData={cargoData} editable={editMode} onMove={handleUldUpdate} onSelect={setRepackUld} enabledRules={enabledRules} displayUnit={config.displayUnit} />
+                <AircraftDiagram flightData={flightData} cargoData={cargoData} editable={editMode && planning} loadStatus={loadStatus} onMove={handleUldUpdate} onSelect={setRepackUld} enabledRules={enabledRules} displayUnit={config.displayUnit} />
               </div>
               <PayloadUtilization cargoData={cargoData} displayUnit={config.displayUnit} />
             </div>
@@ -442,7 +496,7 @@ export default function Dashboard() {
                   onUldUpdate={handleUldUpdate}
                   onRepackRequest={setRepackUld}
                   aircraftType={flightData.aircraft_type}
-                  editMode={editMode}
+                  editMode={editMode && planning}
                   enabledRules={enabledRules}
                 />
               </TabsContent>

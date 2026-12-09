@@ -4,7 +4,7 @@ import { Plane } from 'lucide-react';
 import { formatWeight, convertWeight } from './AircraftData';
 import PositionMap from './PositionMap';
 
-export default function AircraftDiagram({ cargoData, flightData = null, displayUnit = 'KG', editable = false, onMove = null, onSelect = null, enabledRules = null }) {
+export default function AircraftDiagram({ cargoData, flightData = null, displayUnit = 'KG', editable = false, onMove = null, onSelect = null, enabledRules = null, loadStatus = null }) {
   if (!cargoData || !cargoData.sectionWeights) return null;
 
   const sections = cargoData.sectionWeights;
@@ -26,7 +26,7 @@ export default function AircraftDiagram({ cargoData, flightData = null, displayU
       </CardHeader>
       <CardContent>
         <div className="relative">
-          <PositionMap flightData={flightData} cargoData={cargoData} displayUnit={displayUnit} editable={editable} onMove={onMove} onSelect={onSelect} enabledRules={enabledRules} />
+          <PositionMap flightData={flightData} cargoData={cargoData} displayUnit={displayUnit} editable={editable} onMove={onMove} onSelect={onSelect} loadStatus={loadStatus} enabledRules={enabledRules} />
           
           {/* Legend */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
