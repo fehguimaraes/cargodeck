@@ -7,7 +7,7 @@ import { formatWeight, convertWeight } from './AircraftData';
 export default function PayloadUtilization({ cargoData, displayUnit = 'KG' }) {
   if (!cargoData) return null;
 
-  const { totalWeight, aircraftMaxPayload, payloadUtilization, cgPosition, cgRange, cgTarget, sectionWeights, targetWeight, targetReached, volumeUtilization, volumeUsed, volumeCapacity, averageDensity } = cargoData;
+  const { totalWeight, aircraftMaxPayload, payloadUtilization, cgPosition, cgRange, cgTarget, sectionWeights, cgSource, cgMeasured, targetWeight, targetReached, volumeUtilization, volumeUsed, volumeCapacity, averageDensity } = cargoData;
 
   const displayTotalWeight = displayUnit === 'KG' 
     ? totalWeight 
@@ -80,7 +80,7 @@ export default function PayloadUtilization({ cargoData, displayUnit = 'KG' }) {
           <div className="flex items-center justify-between">
             <span className="text-slate-400 text-sm flex items-center gap-2">
               <Scale className="w-4 h-4" />
-              CG Position (Informational)
+              CG at ZFW
             </span>
             {cgInRange ? (
               <CheckCircle className="w-4 h-4 text-green-400" />
@@ -115,9 +115,12 @@ export default function PayloadUtilization({ cargoData, displayUnit = 'KG' }) {
           </div>
           
           <p className="text-xs text-slate-500 mt-1">
-            Est. CG: <span className="text-white font-mono">{cgPosition}% MAC</span>
+            ZFW CG: <span className="text-white font-mono">{cgPosition}% MAC</span>
             {!cgInRange && <span className="text-amber-400 ml-2">• Review load distribution</span>}
           </p>
+          {cgSource && (
+            <p className={`text-[11px] ${cgMeasured ? 'text-slate-500' : 'text-amber-500/80'}`}>{cgSource}. Limits and target are approximate.</p>
+          )}
         </div>
 
         {/* Section Breakdown */}

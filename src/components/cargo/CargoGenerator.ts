@@ -1,6 +1,7 @@
 // Cargo generation logic - distributes payload into ULDs across aircraft sections
 
 import { makeUldId, pickOwner } from './ULDOwners';
+import { calculateZfwCg, cgSource, cgIsMeasured } from './CenterOfGravity';
 import { getAircraftConfig, ULD_TYPES, uldVolume, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES, getRandomDescription } from './CargoCategories';
 import { FILL, PIECE_JITTER, requiredDensity, densityFit, sampleDensity } from './Density';
@@ -295,7 +296,7 @@ export const generateCargoLoad = ({
 
   // Calculate totals and CG
   const totalWeight = ulds.reduce((sum, u) => sum + u.weight, 0);
-  const cgPosition = calculateCG(ulds, config);
+  const cgPosition = calculateZfwCg(ulds, config);
   
   // Generate dispatcher remarks
   const remarks = generateDispatcherRemarks(ulds, config, payloadUnit);
@@ -320,6 +321,8 @@ export const generateCargoLoad = ({
       ? Math.round(convertWeight(totalWeight, 'KG', 'LBS'))
       : Math.round(totalWeight),
     cgPosition: Math.round(cgPosition * 10) / 10,
+    cgSource: cgSource(config),
+    cgMeasured: cgIsMeasured(config),
     cgRange: config.cgRange,
     cgTarget: config.cgTarget,
     payloadUtilization: Math.round((totalWeight / config.maxPayload) * 100),
@@ -384,32 +387,6 @@ export const MAX_SHIPMENT_ULDS: Record<string, number> = {
 /** 1 to the category's maximum, leaning towards small shipments. */
 const shipmentSize = (category: string, rng: Rng) =>
   1 + Math.floor(Math.pow(rng.next(), 1.6) * (MAX_SHIPMENT_ULDS[category] ?? 2));
-
-const calculateCG = (ulds, config) => {
-  // Simplified CG calculation based on section weights
-  const sectionCgArms = {
-    mainDeck: 0.5,
-    forwardHold: 0.3,
-    aftHold: 0.7,
-    bulk: 0.85
-  };
-  
-  let totalMoment = 0;
-  let totalWeight = 0;
-  
-  for (const uld of ulds) {
-    const arm = sectionCgArms[uld.section] || 0.5;
-    totalMoment += uld.weight * arm;
-    totalWeight += uld.weight;
-  }
-  
-  if (totalWeight === 0) return config.cgTarget;
-  
-  const cgPercent = (totalMoment / totalWeight);
-  const cgRange = config.cgRange.aft - config.cgRange.forward;
-  
-  return config.cgRange.forward + (cgPercent * cgRange);
-};
 
 const generateDispatcherRemarks = (ulds, config, unit) => {
   const remarks = [];

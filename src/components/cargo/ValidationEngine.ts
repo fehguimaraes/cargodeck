@@ -1,4 +1,5 @@
 // Cargo validation and constraint engine
+import { calculateZfwCg } from './CenterOfGravity';
 
 import { areUldsAdjacent } from './Adjacency';
 import { segregationConflict, needsAccess, SEGREGATION_NOTE } from './DangerousGoods';
@@ -299,30 +300,8 @@ export const getValidationRules = () => {
     }));
 };
 
-export const recalculateCG = (ulds, config) => {
-  const sectionCgArms = {
-    mainDeck: 0.5,
-    forwardHold: 0.3,
-    aftHold: 0.7,
-    bulk: 0.85
-  };
-  
-  let totalMoment = 0;
-  let totalWeight = 0;
-  
-  for (const uld of ulds) {
-    const arm = sectionCgArms[uld.section] || 0.5;
-    totalMoment += uld.weight * arm;
-    totalWeight += uld.weight;
-  }
-  
-  if (totalWeight === 0) return config?.cgTarget || 28;
-  
-  const cgPercent = (totalMoment / totalWeight);
-  const cgRange = (config?.cgRange?.aft || 44) - (config?.cgRange?.forward || 14);
-  
-  return (config?.cgRange?.forward || 14) + (cgPercent * cgRange);
-};
+/** CG of the zero fuel weight, % MAC (see CenterOfGravity.ts for what it is based on). */
+export const recalculateCG = (ulds, config) => calculateZfwCg(ulds, config);
 
 export const recalculateSectionWeights = (ulds, config) => {
   const sectionWeights: { [key: string]: { name: string; weight: number; maxWeight: number; utilization: number } } = {};
