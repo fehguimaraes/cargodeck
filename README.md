@@ -4,7 +4,7 @@ A freight dispatch and load-planning simulator for flight-sim pilots, built arou
 
 Give it a flight (import a SimBrief OFP or type one in) and it builds a believable cargo load for it: shipments, ULDs, weights, dangerous goods, temperature-controlled cargo, a position-by-position loading plan and the paperwork that goes with it, in the style of a legacy airline system.
 
-**Live app:** https://fehguimaraes.github.io/cargodeck/
+**Live app:** https://cargodeck.dockhouse.dev/
 
 ![Dashboard](docs/dashboard.png)
 
@@ -58,4 +58,6 @@ React 19, TypeScript, Vite, Tailwind CSS with shadcn/ui, `@dnd-kit` for drag and
 
 CargoDeck started as a fork of [Freight Dispatch Companion](https://github.com/joemcf09/freight-dispatch-companion) by joemcf09, which provided the original app, cargo categories and company data. Since then the generation model, 777F layout, dangerous goods, refrigeration, validation, position map and documents have been reworked.
 
-MIT, as in the original project. Use it, fork it, build on it.
+MIT, as in the original project (see [LICENSE](LICENSE)). Use it, fork it, build on it.
+
+CargoDeck is a flight simulation tool. Its documents are not for real operations, and its limits, codes and tables are the simulation's own.
