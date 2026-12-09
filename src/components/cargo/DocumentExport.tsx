@@ -13,9 +13,11 @@ interface DocumentExportProps {
   manifestNumber: string;
   displayUnit: 'kg' | 'lbs';
   scenarioNote?: string;
+  /** stage of the load, printed in the documents */
+  status?: string;
 }
 
-export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote }: DocumentExportProps) {
+export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote, status }: DocumentExportProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewType, setPreviewType] = useState('manifest');
   const [isPrinting, setIsPrinting] = useState(false);
@@ -62,7 +64,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     }, 500);
   };
 
-  const currentText = () => (previewType === 'notoc' ? renderNotoc : renderManifest)({ flightData, cargoData, manifestNumber, unit: displayUnit });
+  const currentText = () => (previewType === 'notoc' ? renderNotoc : renderManifest)({ flightData, cargoData, manifestNumber, unit: displayUnit, status });
 
   const copyText = async (text: string, label: string) => {
     await navigator.clipboard.writeText(text);
@@ -108,7 +110,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
           )}
           
           <DropdownMenuItem 
-            onClick={() => copyText(renderManifest({ flightData, cargoData, manifestNumber, unit: displayUnit }), 'Manifest')}
+            onClick={() => copyText(renderManifest({ flightData, cargoData, manifestNumber, unit: displayUnit, status }), 'Manifest')}
             className="text-white hover:bg-slate-700 cursor-pointer"
           >
             <Download className="w-4 h-4 mr-2" />
@@ -116,7 +118,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
           </DropdownMenuItem>
           {cargoData?.notocRequired && (
             <DropdownMenuItem 
-              onClick={() => copyText(renderNotoc({ flightData, cargoData, manifestNumber, unit: displayUnit }), 'NOTOC')}
+              onClick={() => copyText(renderNotoc({ flightData, cargoData, manifestNumber, unit: displayUnit, status }), 'NOTOC')}
               className="text-white hover:bg-slate-700 cursor-pointer"
             >
               <Download className="w-4 h-4 mr-2" />
@@ -162,6 +164,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
                 cargoData={cargoData}
                 manifestNumber={manifestNumber}
                 displayUnit={displayUnit}
+                status={status}
               />
             ) : (
               <NOTOCDocument
@@ -169,6 +172,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
                 cargoData={cargoData}
                 manifestNumber={manifestNumber}
                 displayUnit={displayUnit}
+                status={status}
               />
             )}
           </div>

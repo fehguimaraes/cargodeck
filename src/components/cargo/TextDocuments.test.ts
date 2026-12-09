@@ -63,6 +63,14 @@ describe('manifest text', () => {
   it('is the same text every time', () => expect(renderManifest(input(loads[0]))).toBe(text));
 });
 
+describe('status line', () => {
+  it('shows the stage of the load in both documents when given', () => {
+    expect(renderManifest({ ...input(loads[0]), status: 'LOADING PLAN ISSUED' })).toContain('STATUS LOADING PLAN ISSUED');
+    expect(renderNotoc({ ...input(withDg), status: 'LOADING' })).toContain('STATUS LOADING\n');
+    expect(renderManifest(input(loads[0]))).not.toContain('STATUS');
+  });
+});
+
 describe('NOTOC text', () => {
   const text = renderNotoc(input(withDg));
   it('is ASCII only and at most 80 columns wide', () => {
