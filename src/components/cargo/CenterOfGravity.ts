@@ -65,6 +65,40 @@ export const calculateZfwCg = (ulds: Array<{ section?: string; weight?: number }
   return range.forward + (moment / total) * (range.aft - range.forward);
 };
 
+/**
+ * ZFW CG limits that depend on the weight (Boeing 777F). Read by eye from the PMDG 777F EFB
+ * "Performance Envelope" (orange ZFW polygon), so good to about +-0.5 % MAC: the aft limit is
+ * about 45 at every weight, the forward limit runs from about 14.5 at the empty weight to about
+ * 17.0 at the maximum ZFW.
+ */
+export interface CgEnvelope {
+  /** weights (kg) the forward limit is given at: the empty weight and the maximum ZFW */
+  lowWeight: number;
+  highWeight: number;
+  forwardLow: number;
+  forwardHigh: number;
+  aft: number;
+  source: string;
+}
+
+export const PMDG_777F_ENVELOPE: CgEnvelope = {
+  lowWeight: 144552,
+  highWeight: 144552 + 102000,
+  forwardLow: 14.5,
+  forwardHigh: 17.0,
+  aft: 45,
+  source: 'Read from the PMDG 777F EFB envelope, +-0.5 PCT MAC'
+};
+
+/** The forward and aft CG limits for this load: by ZFW when the aircraft has an envelope, else the fixed range. */
+export const cgLimits = (ulds: Array<{ weight?: number }>, config: any): { forward: number; aft: number } => {
+  const env: CgEnvelope | undefined = config?.cgEnvelope;
+  if (!env || !config?.cgModel?.base) return config?.cgRange;
+  const zfw = config.cgModel.base.weight + ulds.reduce((n, u) => n + (u.weight || 0), 0);
+  const t = Math.min(1, Math.max(0, (zfw - env.lowWeight) / (env.highWeight - env.lowWeight)));
+  return { forward: Math.round((env.forwardLow + t * (env.forwardHigh - env.forwardLow)) * 10) / 10, aft: env.aft };
+};
+
 /** Where the CG number comes from, for the screen and the documents. */
 export const cgSource = (config: any): string => (config?.cgModel?.kind === 'measured' ? config.cgModel.source : APPROXIMATE_SOURCE);
 export const cgIsMeasured = (config: any): boolean => config?.cgModel?.kind === 'measured';

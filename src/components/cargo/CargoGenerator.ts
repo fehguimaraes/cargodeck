@@ -1,7 +1,7 @@
 // Cargo generation logic - distributes payload into ULDs across aircraft sections
 
 import { makeUldId, pickOwner } from './ULDOwners';
-import { calculateZfwCg, cgSource, cgIsMeasured } from './CenterOfGravity';
+import { calculateZfwCg, cgLimits, cgSource, cgIsMeasured } from './CenterOfGravity';
 import { getAircraftConfig, ULD_TYPES, uldVolume, convertWeight } from './AircraftData';
 import { CARGO_CATEGORIES, getRandomDescription } from './CargoCategories';
 import { FILL, PIECE_JITTER, requiredDensity, densityFit, sampleDensity } from './Density';
@@ -323,7 +323,7 @@ export const generateCargoLoad = ({
     cgPosition: Math.round(cgPosition * 10) / 10,
     cgSource: cgSource(config),
     cgMeasured: cgIsMeasured(config),
-    cgRange: config.cgRange,
+    cgRange: cgLimits(ulds, config),
     cgTarget: config.cgTarget,
     payloadUtilization: Math.round((totalWeight / config.maxPayload) * 100),
     targetWeight: Math.round(effectivePayload),

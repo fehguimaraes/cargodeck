@@ -59,3 +59,24 @@ describe('other aircraft', () => {
     expect(calculateZfwCg([], other)).toBe(other.cgTarget);
   });
 });
+
+import { cgLimits } from './CenterOfGravity';
+import { getAircraftConfig as cfg } from './AircraftData';
+
+describe('ZFW CG envelope (777F)', () => {
+  const c = cfg('B77F');
+  it('forward limit grows with weight, aft stays at 45', () => {
+    const empty = cgLimits([], c);
+    const full = cgLimits([{ weight: 102000 }], c);
+    expect(empty).toEqual({ forward: 14.5, aft: 45 });
+    expect(full).toEqual({ forward: 17, aft: 45 });
+    expect(cgLimits([{ weight: 51000 }], c).forward).toBeCloseTo(15.8, 1);
+  });
+  it('clamps beyond the ends', () => {
+    expect(cgLimits([{ weight: 200000 }], c).forward).toBe(17);
+  });
+  it('falls back to the fixed range for other aircraft', () => {
+    const o = cfg('B748');
+    expect(cgLimits([{ weight: 1000 }], o)).toEqual(o.cgRange);
+  });
+});
