@@ -42,4 +42,8 @@ describe('LMC', () => {
     expect(renderLmc(input)).toContain('LAST MINUTE CHANGE');
     expect(renderManifest(input)).toContain('LMC ISSUED');
   });
+  it('asks for a revised NOTOC when a live animal or perishable changes', () => {
+    const hit = runs.find(r => r.lmc && r.s.events.some(e => e.special && !e.dg));
+    if (hit) expect(hit.lmc.notocRevision).toBe(true);
+  });
 });

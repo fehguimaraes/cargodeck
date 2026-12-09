@@ -100,3 +100,37 @@ describe('special handling codes', () => {
     expect(shcFor({ category: 'pharmaceuticals' })).toContain('PIL');
   });
 });
+
+describe('NOTOC other special load', () => {
+  const many = Array.from({ length: 60 }, (_, i) =>
+    generateCargoLoad({ aircraftType: 'B77F', totalPayload: 85000, payloadUnit: 'KG', seed: `CD9-SPECIAL${String(i).padStart(2, '0')}` }));
+  const perish = many.find(l => l.ulds.some(u => u.temp_controlled && u.category !== 'live_animals'))!;
+  const animal = many.find(l => l.ulds.some(u => u.category === 'live_animals'))!;
+  const plain = many.find(l => !l.ulds.some(u => u.temp_controlled || u.category === 'live_animals'));
+
+  it('lists perishables with their temperature and the unit they travel in', () => {
+    const text = renderNotoc(input(perish));
+    expect(text).toContain('OTHER SPECIAL LOAD');
+    expect(text).toContain('PERISHABLES');
+    const u = perish.ulds.find(x => x.temp_controlled && x.category !== 'live_animals');
+    expect(text).toContain(u.uld_id);
+    expect(text).toMatch(/KEEP .*(ACTIVE REFRIGERATED UNIT|PASSIVE PACKAGING)/);
+    expect(perish.notocRequired).toBe(true);
+  });
+  it('lists live animals with temperature and ventilation', () => {
+    const text = renderNotoc(input(animal));
+    expect(text).toContain('LIVE ANIMALS');
+    expect(text).toContain('KEEP VENTILATED');
+    expect(text).toContain('SHC AVI');
+  });
+  it('has no such section when there is none', () => {
+    if (plain) expect(renderNotoc(input(plain))).not.toContain('OTHER SPECIAL LOAD');
+  });
+  it('stays in 80 columns of ASCII', () => {
+    for (const l of [perish, animal]) {
+      const text = renderNotoc(input(l));
+      for (const line of text.split('\n')) expect(line.length).toBeLessThanOrEqual(80);
+      expect(/^[\x20-\x7e\n]*$/.test(text)).toBe(true);
+    }
+  });
+});

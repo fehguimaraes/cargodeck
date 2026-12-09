@@ -219,7 +219,7 @@ describe('generated dangerous goods', () => {
     for (const u of ulds) {
       expect(u.hazmat).toBe(u.dg_items.some(l => l.notoc));
       expect(u.lithium_battery).toBe(u.dg_items.some(l => l.lithium));
-      expect(u.notoc_required).toBe(u.hazmat || u.category === 'live_animals');
+      expect(u.notoc_required).toBe(u.hazmat || u.category === 'live_animals' || !!u.temp_controlled);
     }
   });
 

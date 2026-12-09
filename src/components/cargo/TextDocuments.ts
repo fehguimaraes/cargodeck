@@ -218,9 +218,34 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
     out.push(...wrap(`SIMULATION: ${SEGREGATION_NOTE}`));
   }
 
-  if (animals.length > 0) {
-    out.push(rule('OTHER SPECIAL LOAD - LIVE ANIMALS (AVI)'));
-    for (const u of animals) out.push(...wrap(`${u.position} ${u.uld_id} AWB ${u.awb_number} ${u.cargo_description}`, '', '    '));
+  const perishables = ulds.filter(u => u.category !== 'live_animals' && u.temp_controlled);
+  if (animals.length > 0 || perishables.length > 0) {
+    const entry = (u: any, extra: string[]) => {
+      out.push(...wrap(`${u.position} ${u.uld_id} AWB ${u.awb_number} ${u.cargo_description}`, '', '    '));
+      const codes = shcFor(u).join(' ');
+      if (codes) out.push(`    SHC ${codes}`);
+      extra.forEach(line => out.push(...wrap(line, '    ', '    ')));
+    };
+    out.push(rule('OTHER SPECIAL LOAD'));
+    if (animals.length > 0) {
+      out.push('LIVE ANIMALS');
+      for (const u of animals) {
+        entry(u, [
+          `KEEP ${u.temp_requirement || 'AT A SAFE TEMPERATURE'}. KEEP VENTILATED AND ACCESSIBLE. KEEP AWAY FROM DRY ICE.`,
+          u.section === 'bulk' ? 'BULK HOLD: SET THE HEATING FOR THE ANIMALS.' : ''
+        ].filter(Boolean));
+      }
+    }
+    if (perishables.length > 0) {
+      out.push('PERISHABLES');
+      for (const u of perishables) {
+        const unit = u.active_cooling ? 'ACTIVE REFRIGERATED UNIT, CHECK POWER.' : 'NO ACTIVE COOLING: PASSIVE PACKAGING.';
+        entry(u, [
+          `KEEP ${u.temp_requirement || 'WITHIN THE DECLARED RANGE'}. ${unit}`,
+          u.section === 'bulk' ? 'BULK HOLD: HEATED, NOT COOLED. SET THE HEATING FOR THIS CARGO.' : ''
+        ].filter(Boolean));
+      }
+    }
   }
 
   out.push(rule('HANDLING'));

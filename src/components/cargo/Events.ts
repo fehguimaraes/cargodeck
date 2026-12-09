@@ -48,6 +48,8 @@ export interface LoadingEvent {
   reason: string;
   /** does the unit carry dangerous goods that go on the NOTOC? */
   dg: boolean;
+  /** live animals or temperature controlled cargo: listed on the NOTOC as other special load */
+  special: boolean;
   /** the plan's total time once this has happened, so the estimate can move like it would at the ramp */
   totalAfter: number;
 }
@@ -82,7 +84,8 @@ const OFFLOAD_REASONS = {
 
 const facts = (uld: any, action: 'ADD' | 'REMOVE' | 'REWEIGH', from: number, to: number, reason: string) => ({
   action, position: uld.position, section: uld.section, section_name: uld.section_name, description: uld.cargo_description,
-  awb: uld.awb_number, from, to, reason, dg: (uld.dg_items || []).some(d => d.notoc)
+  awb: uld.awb_number, from, to, reason, dg: (uld.dg_items || []).some(d => d.notoc),
+  special: uld.category === 'live_animals' || !!uld.temp_controlled
 });
 
 const kg = (n: number) => `${Math.round(n).toLocaleString('en-US')} kg`;
