@@ -80,3 +80,35 @@ describe('ZFW CG envelope (777F)', () => {
     expect(cgLimits([{ weight: 1000 }], o)).toEqual(o.cgRange);
   });
 });
+
+import { fuelMoment, calculateCgWithFuel } from './CenterOfGravity';
+
+describe('TOW CG from a fuel table', () => {
+  const base = { weight: 144552, cg: 22.9 };
+  // a made-up aircraft whose fuel moves the CG linearly: 1 % MAC per 50 t at the start, nothing after 100 t
+  const table = { source: 'test', points: [{ fuel: 50000, cg: 24 }, { fuel: 100000, cg: 25 }] };
+  const config = { ...cfg('B77F'), fuelCg: table };
+
+  it('has no moment without fuel and clamps beyond the last level', () => {
+    expect(fuelMoment(table, base, 0)).toBe(0);
+    expect(fuelMoment(table, base, 200000)).toBeCloseTo(fuelMoment(table, base, 100000), 6);
+  });
+  it('gives back the measured CG at a measured level with no cargo', () => {
+    expect(calculateCgWithFuel([], 50000, config)).toBeCloseTo(24, 6);
+    expect(calculateCgWithFuel([], 100000, config)).toBeCloseTo(25, 6);
+  });
+  it('interpolates the moment between levels', () => {
+    const mid = fuelMoment(table, base, 75000);
+    expect(mid).toBeCloseTo((fuelMoment(table, base, 50000) + fuelMoment(table, base, 100000)) / 2, 6);
+  });
+  it('is a weight-averaged position with cargo', () => {
+    const ulds = [{ section: 'mainDeck', weight: 40000 }];
+    const zfwCg = calculateZfwCg(ulds, config);
+    const expected = ((144552 + 40000) * zfwCg + fuelMoment(table, base, 60000)) / (144552 + 40000 + 60000);
+    expect(calculateCgWithFuel(ulds, 60000, config)).toBeCloseTo(expected, 8);
+  });
+  it('is null without a fuel table or for an aircraft that is not measured', () => {
+    expect(calculateCgWithFuel([], 50000, cfg('B77F'))).toBeNull();
+    expect(calculateCgWithFuel([], 50000, { ...cfg('B748'), fuelCg: table })).toBeNull();
+  });
+});

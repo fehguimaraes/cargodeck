@@ -5,12 +5,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { FileText, Download, Printer, ChevronDown, AlertTriangle, Loader2 } from 'lucide-react';
 import ManifestDocument from './ManifestDocument';
 import NOTOCDocument from './NOTOCDocument';
-import { renderManifest, renderNotoc, renderLmc } from './TextDocuments';
+import { renderManifest, renderNotoc, renderLmc, renderLoadsheet } from './TextDocuments';
 import TextDocumentView from './TextDocumentView';
 import type { Lmc } from './Lmc';
 
 interface DocumentExportProps {
-  flightData: { number: string; aircraft: string; departure: string; destination: string; date: string };
+  flightData: { number: string; aircraft: string; departure: string; destination: string; date: string; weights_plan?: unknown; [key: string]: any };
   cargoData: any;
   manifestNumber: string;
   displayUnit: 'kg' | 'lbs';
@@ -19,9 +19,11 @@ interface DocumentExportProps {
   status?: string;
   /** the LMC, when events have changed the load after the plan was issued */
   lmc?: Lmc | null;
+  /** the cargo the loadsheet is made for: the issued plan until the loading is complete, then the real load */
+  loadsheetCargo?: any;
 }
 
-export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote, status, lmc }: DocumentExportProps) {
+export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote, status, lmc, loadsheetCargo }: DocumentExportProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewType, setPreviewType] = useState('manifest');
   const [isPrinting, setIsPrinting] = useState(false);
@@ -69,8 +71,9 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
   };
 
   const input = { flightData, cargoData, manifestNumber, unit: displayUnit, status, lmc };
-  const currentText = () => (previewType === 'notoc' ? renderNotoc : previewType === 'lmc' ? renderLmc : renderManifest)(input);
-  const titleOf = (t: string) => (t === 'notoc' ? 'NOTOC' : t === 'lmc' ? 'LMC' : 'Cargo Manifest');
+  const hasLoadsheet = !!flightData?.weights_plan;
+  const currentText = () => (previewType === 'notoc' ? renderNotoc : previewType === 'lmc' ? renderLmc : previewType === 'loadsheet' ? renderLoadsheet : renderManifest)(previewType === 'loadsheet' ? { ...input, cargoData: loadsheetCargo || cargoData } : input);
+  const titleOf = (t: string) => (t === 'notoc' ? 'NOTOC' : t === 'lmc' ? 'LMC' : t === 'loadsheet' ? 'Loadsheet' : 'Cargo Manifest');
 
   const copyText = async (text: string, label: string) => {
     await navigator.clipboard.writeText(text);
@@ -81,7 +84,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     const blob = new Blob([currentText()], { type: 'text/plain;charset=us-ascii' });
     const a = window.document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${previewType === 'notoc' ? 'NOTOC' : previewType === 'lmc' ? 'LMC' : 'MANIFEST'}-${manifestNumber || 'CARGODECK'}.txt`;
+    a.download = `${previewType === 'notoc' ? 'NOTOC' : previewType === 'lmc' ? 'LMC' : previewType === 'loadsheet' ? 'LOADSHEET' : 'MANIFEST'}-${manifestNumber || 'CARGODECK'}.txt`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -115,6 +118,12 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
             </DropdownMenuItem>
           )}
           
+          {hasLoadsheet && (
+            <DropdownMenuItem onClick={() => openPreview('loadsheet')} className="text-white hover:bg-slate-700 cursor-pointer">
+              <FileText className="w-4 h-4 mr-2" />
+              View Loadsheet
+            </DropdownMenuItem>
+          )}
           {lmc && (
             <DropdownMenuItem onClick={() => openPreview('lmc')} className="text-amber-400 hover:bg-slate-700 cursor-pointer">
               <AlertTriangle className="w-4 h-4 mr-2" />
@@ -135,6 +144,12 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
             >
               <Download className="w-4 h-4 mr-2" />
               Copy NOTOC
+            </DropdownMenuItem>
+          )}
+          {hasLoadsheet && (
+            <DropdownMenuItem onClick={() => copyText(renderLoadsheet({ ...input, cargoData: loadsheetCargo || cargoData }), 'Loadsheet')} className="text-white hover:bg-slate-700 cursor-pointer">
+              <Download className="w-4 h-4 mr-2" />
+              Copy Loadsheet
             </DropdownMenuItem>
           )}
           {lmc && (
@@ -185,6 +200,8 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
                 status={status}
                 lmc={lmc}
               />
+            ) : previewType === 'loadsheet' ? (
+              <TextDocumentView id="loadsheet-document" text={renderLoadsheet({ ...input, cargoData: loadsheetCargo || cargoData })} />
             ) : previewType === 'lmc' ? (
               <TextDocumentView id="lmc-document" text={renderLmc(input)} />
             ) : (

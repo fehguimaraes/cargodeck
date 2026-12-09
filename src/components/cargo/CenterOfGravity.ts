@@ -102,3 +102,39 @@ export const cgLimits = (ulds: Array<{ weight?: number }>, config: any): { forwa
 /** Where the CG number comes from, for the screen and the documents. */
 export const cgSource = (config: any): string => (config?.cgModel?.kind === 'measured' ? config.cgModel.source : APPROXIMATE_SOURCE);
 export const cgIsMeasured = (config: any): boolean => config?.cgModel?.kind === 'measured';
+
+// ---------------------------------------------------------------------------------------------
+// TOW and LW CG: the CG of the ZFW plus the fuel.
+//
+// The CG is a weight-averaged position, so the fuel only has to be known as a moment. It is
+// measured with no cargo: the CG of the empty aircraft at several fuel levels gives the moment of
+// the fuel, M(f) = (base + f) * CG(f) - base * baseCG, and any load follows from
+// CG = (ZFW * ZFW CG + M(f)) / (ZFW + f). The moment is interpolated between the measured levels,
+// so the order the tanks fill in (wings first, then the center) is in the table and no arm per
+// tank is assumed. Beyond the last level the last moment is used.
+// ---------------------------------------------------------------------------------------------
+
+export interface FuelCgPoint { fuel: number; cg: number }
+export interface FuelCgTable { points: FuelCgPoint[]; source: string }
+
+/** Moment of the fuel (kg x % MAC) for an aircraft with the given base, from the empty-aircraft readings. */
+export const fuelMoment = (table: FuelCgTable, base: { weight: number; cg: number }, fuel: number): number => {
+  const moments = [{ fuel: 0, m: 0 }, ...[...table.points].sort((a, b) => a.fuel - b.fuel)
+    .map(p => ({ fuel: p.fuel, m: (base.weight + p.fuel) * p.cg - base.weight * base.cg }))];
+  if (fuel <= 0) return 0;
+  const last = moments[moments.length - 1];
+  if (fuel >= last.fuel) return last.m;
+  const i = moments.findIndex(p => p.fuel >= fuel);
+  const a = moments[i - 1], b = moments[i];
+  return a.m + ((fuel - a.fuel) / (b.fuel - a.fuel)) * (b.m - a.m);
+};
+
+/** CG (% MAC) with this much fuel on board, or null when the aircraft has no measured fuel table. */
+export const calculateCgWithFuel = (ulds: Array<{ section?: string; weight?: number }>, fuel: number, config: any): number | null => {
+  const model: CgModel | undefined = config?.cgModel;
+  const table: FuelCgTable | undefined = config?.fuelCg;
+  if (model?.kind !== 'measured' || !model.base || !table || table.points.length === 0) return null;
+  const zfw = model.base.weight + ulds.reduce((n, u) => n + (model.arms[u.section || ''] === undefined ? 0 : (u.weight || 0)), 0);
+  const moment = zfw * calculateZfwCg(ulds, config) + fuelMoment(table, model.base, fuel);
+  return moment / (zfw + fuel);
+};

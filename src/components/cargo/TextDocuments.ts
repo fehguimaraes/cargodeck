@@ -8,6 +8,7 @@ import { documentDate, formatDuration, epochToDate } from './FlightFormat';
 import { partLabel } from './ShipmentInfo';
 import { shcFor, impFor, dgImp, piecesOf } from './SpecialHandling';
 import { iataOf } from './Airports';
+import { buildLoadsheet } from './Loadsheet';
 import { LMC_WEIGHT_LIMIT, LMC_CG_LIMIT } from './Lmc';
 import type { Lmc } from './Lmc';
 import { formatClock } from './Loading';
@@ -284,6 +285,64 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
   out.push('LOADING SUPERVISOR: ______________________  DATE/TIME: ______________');
   out.push('CAPTAIN:            ______________________  DATE/TIME: ______________');
   out.push(split(cargoData.seed ? `SEED ${cargoData.seed}` : '', '*** END OF NOTOC ***'));
+  return out.join('\n') + '\n';
+};
+
+/** The Loadsheet: weights against limits, then the CG at zero fuel, takeoff and landing. */
+export const renderLoadsheet = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
+  const config = getAircraftConfig(flightData.aircraft_type);
+  const unit = unitOf(unitRaw);
+  const ulds: any[] = cargoData.ulds || [];
+  const sheet = buildLoadsheet(flightData, ulds, config);
+  const departure = epochToDate(flightData.departure_time);
+  const w = (kg: number) => String(weightIn(kg, unit));
+  const out: string[] = [];
+
+  out.push(split('CARGODECK LOADSHEET - SIMULATION ONLY, NOT FOR REAL OPERATIONS', manifestNumber || ''));
+  out.push(split('LOADSHEET', 'PAGE 1/1'));
+  const flt = `FLT ${flightData.flight_number || 'N/A'}/${dateCode(departure || now)}  ${iataOf(flightData.origin) || '???'}-${iataOf(flightData.destination) || '???'}  ${flightData.aircraft_type || ''} ${flightData.registration || ''}`.trimEnd();
+  out.push(split(flt, `UNITS ${unit}`));
+  out.push(split(`ISSUED ${dateCode(now)} ${zuluTime(now)}`, `STATUS ${/complete/i.test(status || '') ? 'FINAL' : 'PRELIM'}`));
+  out.push(rule('', '='));
+
+  if (!sheet) {
+    out.push('NO LOADSHEET: THE FLIGHT HAS NO OFP WEIGHTS. IMPORT THE PLAN FROM SIMBRIEF.');
+    out.push(rule('', '='));
+    out.push(split(cargoData.seed ? `SEED ${cargoData.seed}` : '', '*** END OF LOADSHEET ***'));
+    return out.join('\n') + '\n';
+  }
+
+  const row = (label: string, kg: number | null, limit?: number, margin?: number) =>
+    `${left(label, 28)} ${right(kg === null ? '' : w(kg), 8)} ${right(limit === undefined ? '' : w(limit), 8)} ${right(margin === undefined ? '' : w(margin), 8)}`.trimEnd();
+  out.push(`${left('WEIGHTS', 28)} ${right(unit, 8)} ${right('LIMIT', 8)} ${right('MARGIN', 8)}`);
+  out.push(row('OPERATING EMPTY WEIGHT', sheet.oew));
+  if (sheet.occupants > 0) out.push(row('OCCUPANTS', sheet.occupants));
+  out.push(row('CARGO', sheet.cargo));
+  const [zfw, tow, ldw] = sheet.lines;
+  out.push(row(zfw.label, zfw.kg, zfw.limit, zfw.margin));
+  out.push(row('TAKEOFF FUEL', sheet.fuel.takeoff));
+  out.push(row(tow.label, tow.kg, tow.limit, tow.margin));
+  out.push(row('TRIP BURN', sheet.fuel.burn));
+  out.push(row(ldw.label, ldw.kg, ldw.limit, ldw.margin));
+  if (sheet.fuel.taxi > 0 || sheet.fuel.ramp > 0) out.push(`FUEL: RAMP ${w(sheet.fuel.ramp)}  TAXI ${w(sheet.fuel.taxi)}  TAKEOFF ${w(sheet.fuel.takeoff)}  LANDING ${w(sheet.fuel.landing)}`);
+
+  out.push(rule('CENTER OF GRAVITY'));
+  const cgRow = (label: string, cg: number | null, limits?: { forward: number; aft: number }) =>
+    `${left(label, 28)} ${right(cg === null ? 'N/A' : cg.toFixed(1), 8)} PCT MAC${limits ? `  LIMITS ${limits.forward.toFixed(1)}-${limits.aft.toFixed(1)}` : ''}`;
+  out.push(cgRow('ZFW CG', sheet.cg.zfw, sheet.cg.zfwLimits));
+  out.push(cgRow('TOW CG', sheet.cg.tow));
+  out.push(cgRow('LW CG', sheet.cg.lw));
+  if (sheet.cg.tow === null) out.push('TOW AND LW CG: NO MEASURED FUEL DATA FOR THIS AIRCRAFT.');
+  if (!sheet.cg.measured) out.push('ZFW CG IS AN APPROXIMATION FOR THIS AIRCRAFT.');
+
+  if (sheet.warnings.length > 0) {
+    out.push(rule('', '='));
+    sheet.warnings.forEach(text => out.push(`*** ${text} ***`));
+  }
+  out.push(rule('', '='));
+  out.push('LOADING SUPERVISOR: ______________________  DATE/TIME: ______________');
+  out.push('CAPTAIN:            ______________________  DATE/TIME: ______________');
+  out.push(split(cargoData.seed ? `SEED ${cargoData.seed}` : '', '*** END OF LOADSHEET ***'));
   return out.join('\n') + '\n';
 };
 

@@ -97,6 +97,12 @@ export const parseSimBriefData = (data) => {
     route: routeString,
     flight_time: times.est_time_enroute || '',
     departure_time: times.sched_out || '',
+    // the weights and fuel of the OFP, in payload_unit, for the loadsheet
+    weights_plan: {
+      oew: num(weights.oew), occupants: num(weights.pax_count_actual || weights.pax_count) * num(weights.pax_weight),
+      max_zfw: num(weights.max_zfw), max_tow: num(weights.max_tow), max_ldw: num(weights.max_ldw),
+      taxi: num(fuel.taxi), ramp: num(fuel.plan_ramp), takeoff: num(fuel.plan_takeoff), landing: num(fuel.plan_landing)
+    },
     cruise_altitude: general.initial_altitude || '',
     cost_index: general.costindex || '',
     raw_data: data

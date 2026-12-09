@@ -323,6 +323,7 @@ export default function Dashboard() {
                   scenarioNote={cargoData.scenarioNote}
                   status={PHASE_LABEL[flow.phase]}
                   lmc={lmc}
+                  loadsheetCargo={flow.phase === 'complete' ? cargoData : plannedCargo}
                 />
                 <Button 
                   variant="outline" 
