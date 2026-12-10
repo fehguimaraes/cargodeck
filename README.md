@@ -1,0 +1,85 @@
+# CargoDeck
+
+A freight dispatch and load-planning simulator for flight-sim pilots, built around the **Boeing 777F**.
+
+Give it a flight (import a SimBrief OFP or type one in) and it builds a believable cargo load for it: shipments, ULDs, weights, dangerous goods, temperature-controlled cargo, a position-by-position loading plan and the paperwork that goes with it, in the style of a legacy airline system.
+
+**Live app:** https://cargodeck.dockhouse.dev/
+
+![Dashboard](docs/dashboard.png)
+
+> **Simulation only.** Nothing here is for real operations. Cargo, shipments and documents are generated for flight-sim use. Company names can be real, only for realism, with no affiliation; a switch turns them off for fictional ones.
+
+## What it does
+
+- **Flight input.** Import a SimBrief OFP (route, aircraft, registration, times, payload and unit) or enter a flight by hand. KG/LBS follows the OFP and is used throughout.
+- **A load that follows the route.** The payload becomes shipments (one air waybill each), and big shipments span several ULDs. The commodity mix depends on where the flight goes, and each commodity has a density range: light goods (e-commerce, textiles) fill the volume before the weight, dense goods (machinery, metals) the other way around. The load reports whether it reached the planned payload or ran out of positions or section limits first.
+- **The real 777F layout.** 27 main deck positions (A to P, with a single R at the tail), lower hold rows that take either one pallet or two half-width containers, and the bulk compartment. Each ULD type only goes where it fits.
+- **Position map.** The positions are drawn as they sit in the aircraft, empty or occupied, coloured by content, with a tooltip per position. With **Edit** on, drag a ULD onto a position to move it or onto another ULD to swap. Allowed targets light up, refused ones are dimmed with the reason, and the same rules apply as in the edit dialog.
+- **ULD identification.** Each unit has an ID like `PMC48213ZP`: type, five-digit serial and the two-letter IATA code of its owner. Most units belong to the operator of the flight; the rest to other carriers and ULD lessors.
+- **Repack.** Move the contents of a unit into another type or position (a pallet into a container, a main deck unit into a hold), for example to get a Cargo Aircraft Only package where it is allowed or to fix an overweight unit.
+- **Dangerous goods.** UN numbers, classes, packing groups, packing instructions, ERG codes, Cargo Aircraft Only (CAO) packages, lithium batteries (including Section II) and dry ice. CAO packages that need to be reachable go on the main deck only. The NOTOC lists every line and checks segregation pair by pair.
+- **Temperature control.** Per-commodity ranges; frozen goods go in active refrigerated units (or on dry ice), never in the bulk hold; the bulk hold is heated, not cooled, and the documents say so.
+- **Validation.** Weight and structural limits, heavy cargo, CG envelope, CAO access, segregation and more, with an explanation for each rule. Changes in the edit dialog or on the map show what they fix or break.
+- **Centre of gravity.** For the 777F the ZFW CG is calculated with a model measured on the PMDG 777F for MSFS 2024 (the value the EFB shows), and the forward limit follows the ZFW (about 14.5 to 17.0 % MAC, aft about 45), read from the EFB envelope. Other aircraft use a rough approximation and say so in the documents.
+- **Seeds.** Every manifest has a seed (`CD<version>-XXXXXXXX`). The same seed and inputs always give the same load. Copy the seed to rebuild the same flight later.
+
+## Loading flow
+
+A load goes through stages: **planning** (edit, regenerate, repack), **loading plan issued** (editing is locked), **loading** and **loading complete**.
+
+- **Begin loading** runs the ramp in simulated time (1x, 5x, 10x or 30x, pause at any time). Units are loaded section by section, the furthest from the door first, and the map colours them as they go. The time per unit depends on its type, within a cap of one hour.
+- **Events.** While loading, things happen on the ramp: late cargo arrives, a unit is taken off (damage, a leak, paperwork), a unit is reweighed and differs from the declared weight. There can be none to three per loading, and the setting *Loading events* can switch them off. Events come from the seed, so the same seed gives the same loading.
+- **LMC (Last Minute Change).** Every event goes into a Last Minute Change document in the same ASCII style, with the change, the new weight and CG, and what to do. If the net cargo weight moves by more than 1,000 kg, the ZFW CG shifts by 1.0 % MAC or more, or the CG leaves the limits, it says a **new release is required** (plan again in SimBrief with the new payload). If dangerous goods are involved, a revised NOTOC is required. The manifest and the NOTOC point to the LMC.
+
+These limits are the simulation's own, not any operator's.
+
+![Last Minute Change](docs/lmc.png)
+
+## Documents
+
+The **Cargo Manifest**, the **NOTOC** and, after changes, the **LMC** are plain ASCII, 80 columns, the way a legacy line printer would put them out. The on-screen preview, print, copy and `.txt` download are all the same text.
+
+![Cargo manifest](docs/manifest.png)
+
+The manifest has the flight line (UTC times), the loading list per section with SHC codes, empty positions, totals with the payload to put in SimBrief, the air waybill list with shipper and consignee, and special instructions (temperatures, live animals, remarks). The NOTOC has the dangerous goods lines with position and ULD, the segregation check, handling notes, the standard statement about damaged or leaking packages and blank signature lines. Each document shows the stage of the load.
+
+## How far to trust the data
+
+This is a **simulation**, not a weight-and-balance tool, and the data says so file by file.
+
+- The 777F position layout follows a layout reference, not a loading manual. Section limits, ULD tares, volumes, the refrigerated units and the CG envelope are rounded or simplified figures.
+- The dangerous goods table, packing instructions, ERG codes and the segregation matrix are approximations of the IATA DGR written from memory. The SHC codes are too. Check them against the current manuals before relying on them for anything.
+- The CG model covers the 777F ZFW only (no fuel, and the empty weight is the one the PMDG shows). The forward limit is read from a chart, good to about ±0.5 % MAC.
+- Not modelled yet: the centreline position A, 16/20 ft pallets across two rows (ABL/ABR), per-position weight limits.
+- The other aircraft in `src/components/cargo/AircraftData.ts` are kept but hidden (`listed: false`); their data is the original project's and unverified.
+- Changing generation data means bumping `DATA_VERSION` (seeds carry it, so old manifests are flagged).
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:5173/
+npm test         # unit tests (vitest)
+npm run build
+```
+
+Every push to `main` is built and published to GitHub Pages by a GitHub Action, with the custom domain set in `public/CNAME`.
+
+The app keeps no data on a server. Only the validation rules you switch on or off are stored in your browser. The site may count visits with cookie-free analytics.
+
+## Built with
+
+React 19, TypeScript, Vite, Tailwind CSS with shadcn/ui, `@dnd-kit` for drag and drop, vitest. The generation, validation, move and document code is pure functions with tests (`src/components/cargo/*.test.ts`).
+
+## Credits and license
+
+CargoDeck started as a fork of [Freight Dispatch Companion](https://github.com/joemcf09/freight-dispatch-companion) by joemcf09, which provided the original app, cargo categories and company data. Since then the generation model, 777F layout, dangerous goods, refrigeration, validation, position map and documents have been reworked.
+
+CargoDeck is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Personal, hobby and flight-sim use is welcome: run it, read it, change it for yourself. Commercial use is not allowed under this license.
+
+The original code from Freight Dispatch Companion stays under the MIT license, as published by joemcf09 (see [LICENSE-MIT](LICENSE-MIT)).
+
+If you want to use CargoDeck commercially, a commercial license can be requested directly from the author, through the GitHub profile of this repository's owner.
+
+CargoDeck is a flight simulation tool. Its documents are not for real operations, and its limits, codes and tables are the simulation's own.
