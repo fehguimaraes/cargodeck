@@ -42,8 +42,20 @@ import { getAircraftConfig, convertWeight } from '@/components/cargo/AircraftDat
 import { aircraftPlan, targetPayload } from '@/components/cargo/PayloadPlanner';
 import { createRng, newSeed, parseSeed } from '@/components/cargo/Random';
 import SeedBadge from '@/components/cargo/SeedBadge';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { loadSession, saveSession, clearSession } from '@/components/cargo/Session';
 import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
+
+const DEFAULT_CONFIG = {
+  cargoMode: 'mixed',
+  primaryCategory: 'general_freight',
+  payloadMode: 'auto' as PayloadMode,
+  manualPayload: '',
+  seed: '',
+  displayUnit: 'KG',
+  useRealWorldCompanies: true,
+  loadingEvents: 'random' as 'random' | 'none'
+};
 
 export default function Dashboard() {
   // what the last visit left in this browser (nothing leaves it), read once
@@ -102,17 +114,7 @@ export default function Dashboard() {
     [plannedCargo, loadingScript, eventsDone, flightData]
   );
 
-  const [config, setConfig] = useState({
-    cargoMode: 'mixed',
-    primaryCategory: 'general_freight',
-    payloadMode: 'auto' as PayloadMode,
-    manualPayload: '',
-    seed: '',
-    displayUnit: 'KG',
-    useRealWorldCompanies: true,
-    loadingEvents: 'random' as 'random' | 'none',
-    ...(restored?.config ?? {})
-  });
+  const [config, setConfig] = useState({ ...DEFAULT_CONFIG, ...(restored?.config ?? {}) });
 
   // Keep the session in this browser: shortly after every change, every few seconds while the load
   // is going on board (so a closed tab loses little), and when the page is hidden.
@@ -235,6 +237,21 @@ export default function Dashboard() {
 
   // Handle ULD updates in edit mode (a single ULD, or several when a move swaps two of them)
   const [repackUld, setRepackUld] = useState(null);
+
+  // Drop the flight, the load and the saved session. The settings the user chose for the display stay.
+  const [confirmNew, setConfirmNew] = useState(false);
+  const startNewFlight = useCallback(() => {
+    clearSession();
+    setConfirmNew(false);
+    setFlightData(null);
+    setCargoData(null);
+    setManifestNumber(null);
+    setSelectedScenario(null);
+    setSelectedPreset(null);
+    setEditMode(false);
+    setRepackUld(null);
+    setConfig(prev => ({ ...DEFAULT_CONFIG, displayUnit: prev.displayUnit, useRealWorldCompanies: prev.useRealWorldCompanies }));
+  }, []);
 
   const handleIssue = useCallback(() => {
     if (!plannedCargo || !flightData) return;
@@ -362,6 +379,16 @@ export default function Dashboard() {
               </div>
             )}
             
+            {flightData && (
+              <Button
+                variant="outline"
+                onClick={() => (plannedCargo ? setConfirmNew(true) : startNewFlight())}
+                className="border-slate-600 text-slate-300 hover:bg-slate-800"
+              >
+                <Plane className="w-4 h-4 mr-2" />
+                New flight
+              </Button>
+            )}
             <Link to={createPageUrl('History')}>
               <Button variant="ghost" className="text-slate-400 hover:text-white">
                 <History className="w-4 h-4 mr-2" />
@@ -605,13 +632,7 @@ export default function Dashboard() {
                         Full Regenerate
                       </Button>
                       <Button 
-                        onClick={() => {
-                          clearSession();
-                          setFlightData(null);
-                          setCargoData(null);
-                          setSelectedScenario(null);
-                          setSelectedPreset(null);
-                        }}
+                        onClick={() => setConfirmNew(true)}
                         variant="outline"
                         className="w-full border-slate-600 text-slate-300"
                       >
@@ -651,6 +672,20 @@ export default function Dashboard() {
           Not affiliated with any real airlines, cargo operators, or logistics companies.
         </div>
       </footer>
+      <AlertDialog open={confirmNew} onOpenChange={setConfirmNew}>
+        <AlertDialogContent className="bg-slate-900 border-slate-700">
+          <AlertDialogHeader className="">
+            <AlertDialogTitle className="text-white">Start a new flight?</AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-400">
+              The current flight, the load and the loading progress will be discarded.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={startNewFlight}>New flight</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
