@@ -66,11 +66,11 @@ npm run build
 
 Every push to `main` is built and published to GitHub Pages by a GitHub Action, with the custom domain set in `public/CNAME`.
 
-The app keeps no data on a server. Only the validation rules you switch on or off are stored in your browser. The site may count visits with cookie-free analytics.
+The app keeps no data on a server. Only the validation rules you switch on or off are stored in your browser. The site counts visits with Cloudflare Web Analytics: page views only, no cookies, nothing from your session.
 
 ## Your session
 
-CargoDeck keeps your session (the flight, the load, your edits and how far the loading got) in your own browser, so a reload or a closed tab does not lose it. A loading that was running comes back paused where it stopped. Nothing is sent anywhere, there is no account and no server-side storage; clearing the site data of your browser removes it, and "Import New Flight" starts clean.
+CargoDeck keeps your session (the flight, the load, your edits and how far the loading got) in your own browser, so a reload or a closed tab does not lose it. A loading that was running comes back paused where it stopped. Your session is never sent anywhere, there is no account and no server-side storage; clearing the site data of your browser removes it, and "Import New Flight" starts clean.
 
 ## Built with
 
