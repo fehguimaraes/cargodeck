@@ -54,7 +54,7 @@ export const restoreSession = (raw: string | null, now: number): SessionState | 
       const done = elapsedAt(flow, parsed.savedAt ?? now);
       flow = { ...flow, speed: 0, anchorAt: now, simBase: done };
     }
-    return { ...s, flow, loadingScript: script };
+    return { ...s, flow, loadingScript: script, loadsheetEdition: flow.phase === 'planning' ? null : s.loadsheetEdition ?? null };
   } catch {
     return null;
   }

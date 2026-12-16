@@ -44,4 +44,10 @@ describe('session', () => {
     expect(back.plannedCargo).toBeNull();
     expect(back.flightData.aircraft_type).toBe('B77F');
   });
+  it('keeps the Loadsheet edition once the plan is issued, and drops it back in planning', () => {
+    const edition = { edition: 2, basis: { ramp: 90000 }, revised: ['FUEL'] };
+    const issued = { ...base, flow: issuePlan(initialFlow()), loadingScript: script, loadsheetEdition: edition };
+    expect(restoreSession(serializeSession(issued, 1), 2)!.loadsheetEdition).toEqual(edition);
+    expect(restoreSession(serializeSession({ ...base, loadsheetEdition: edition }, 1), 2)!.loadsheetEdition).toBeNull();
+  });
 });
