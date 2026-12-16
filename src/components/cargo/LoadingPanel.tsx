@@ -65,7 +65,7 @@ export default function LoadingPanel({ flow, script, elapsed, lmc, unitCount, st
             <SpeedPicker speed={flow.speed} onSpeed={onSpeed} />
             <div className="flex gap-2">
               <Button className="bg-green-600 hover:bg-green-700" onClick={onBegin}>Begin loading</Button>
-              <Button variant="outline" className="border-slate-600 text-black" onClick={onRevoke}>Back to planning</Button>
+              <Button variant="outline" className="border-slate-600" onClick={onRevoke}>Back to planning</Button>
             </div>
           </>
         )}
@@ -82,7 +82,7 @@ export default function LoadingPanel({ flow, script, elapsed, lmc, unitCount, st
             {flow.phase === 'loading' && (
               <div className="flex flex-wrap items-center gap-2">
                 <SpeedPicker speed={flow.speed} onSpeed={onSpeed} />
-                <Button size="sm" variant="outline" className="border-slate-600 text-black" onClick={() => onSpeed(0)} disabled={flow.speed === 0}>Pause</Button>
+                <Button size="sm" variant="outline" className="border-slate-600" onClick={() => onSpeed(0)} disabled={flow.speed === 0}>Pause</Button>
               </div>
             )}
             {fired.length > 0 && (
@@ -111,7 +111,7 @@ export default function LoadingPanel({ flow, script, elapsed, lmc, unitCount, st
             {flow.phase === 'complete' && (
               <div className="space-y-2">
                 <p className="text-green-400">All units are in place. The load is closed.</p>
-                <Button variant="outline" className="border-slate-600 text-black" onClick={onReopen}>Back to planning</Button>
+                <Button variant="outline" className="border-slate-600" onClick={onReopen}>Back to planning</Button>
               </div>
             )}
           </>

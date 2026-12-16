@@ -55,7 +55,7 @@ export default function ScenarioSelector({
                 className={`justify-start h-auto py-2 px-3 ${
                   selectedPreset === id 
                     ? 'border-blue-500 bg-blue-500/10 text-blue-400' 
-                    : 'border-slate-600 text-slate-300 hover:bg-slate-800'
+                    : 'border-slate-600 text-slate-200 hover:bg-slate-700'
                 }`}
               >
                 <span className="text-lg mr-2">{preset.icon}</span>
@@ -88,7 +88,7 @@ export default function ScenarioSelector({
                 }`}
                 onClick={() => onScenarioChange(id)}
               >
-                <RadioGroupItem value={id} id={id} className="mt-0.5" />
+                <RadioGroupItem value={id} id={id} className="mt-0.5 border-blue-500 text-blue-500" />
                 <div className="flex-1">
                   <Label 
                     htmlFor={id} 
