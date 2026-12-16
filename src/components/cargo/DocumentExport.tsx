@@ -177,14 +177,14 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
                 {titleOf(previewType)} - {manifestNumber}
               </span>
               <span className="flex gap-2">
-              <Button onClick={download} variant="outline" className="border-slate-600 text-black">
+              <Button onClick={download} variant="outline" className="border-slate-600">
                 <Download className="w-4 h-4 mr-2" />
                 .txt
               </Button>
               <Button 
                 onClick={handlePrint} 
                 variant="outline" 
-                className="border-slate-600 text-black"
+                className="border-slate-600"
                 disabled={isPrinting}
               >
                 {isPrinting ? (

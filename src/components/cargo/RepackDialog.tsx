@@ -89,7 +89,7 @@ export default function RepackDialog({ uld, ulds, aircraftType, operator = '', e
         </div>
 
         <DialogFooter>
-          <Button variant="outline" className="border-slate-600 text-black" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" className="border-slate-600" onClick={onClose}>Cancel</Button>
           <Button
             className="bg-blue-600 hover:bg-blue-700"
             disabled={!plan?.ok}
