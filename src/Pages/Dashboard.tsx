@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { 
   Plane, Package, FileText, RefreshCw, 
   AlertTriangle, Loader2, Sparkles, History,
-  Pencil, ShieldCheck
+  Pencil, ShieldCheck, PenLine
 } from 'lucide-react';
 import { createPageUrl } from '@/utils';
 
@@ -43,6 +43,9 @@ import { aircraftPlan, targetPayload } from '@/components/cargo/PayloadPlanner';
 import { createRng, newSeed, parseSeed } from '@/components/cargo/Random';
 import SeedBadge from '@/components/cargo/SeedBadge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import FlightEditor from '@/components/cargo/FlightEditor';
+import { firstEdition, reviseEdition } from '@/components/cargo/LoadsheetEdition';
+import type { EditionState } from '@/components/cargo/LoadsheetEdition';
 import { loadSession, saveSession, clearSession } from '@/components/cargo/Session';
 import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
 
@@ -72,6 +75,9 @@ export default function Dashboard() {
   // The stage of the load: planning, plan issued, loading, complete. Only planning allows edits.
   const [flow, setFlow] = useState(() => restored?.flow ?? initialFlow());
   const [loadingScript, setLoadingScript] = useState<LoadingScript | null>(restored?.loadingScript ?? null);
+  // the edition of the Loadsheet once the loading plan is issued (EDNO), and the flight editor
+  const [loadsheetEdition, setLoadsheetEdition] = useState<EditionState | null>(restored?.loadsheetEdition ?? null);
+  const [editFlightOpen, setEditFlightOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const planning = canEdit(flow);
 
@@ -84,7 +90,7 @@ export default function Dashboard() {
     if (flow.phase === 'loading' && loadingScript) setFlow(f => advance(f, now, loadingScript.plan.total));
   }, [now, flow.phase, loadingScript]);
   useEffect(() => {
-    if (!plannedCargo) { setFlow(resetFlow()); setLoadingScript(null); }
+    if (!plannedCargo) { setFlow(resetFlow()); setLoadingScript(null); setLoadsheetEdition(null); }
   }, [plannedCargo]);
 
   const [enabledRules, setEnabledRules] = useState(loadEnabledRules);
@@ -119,11 +125,11 @@ export default function Dashboard() {
   // Keep the session in this browser: shortly after every change, every few seconds while the load
   // is going on board (so a closed tab loses little), and when the page is hidden.
   const sessionRef = React.useRef<any>(null);
-  sessionRef.current = { flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript };
+  sessionRef.current = { flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript, loadsheetEdition };
   useEffect(() => {
     const id = setTimeout(() => saveSession(sessionRef.current), 300);
     return () => clearTimeout(id);
-  }, [flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript]);
+  }, [flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript, loadsheetEdition]);
   useEffect(() => {
     if (flow.phase !== 'loading') return;
     const id = setInterval(() => saveSession(sessionRef.current), 5000);
@@ -153,6 +159,7 @@ export default function Dashboard() {
     setFlightData(data);
     setCargoData(null);
     setManifestNumber(null);
+    setLoadsheetEdition(null);
     // a manual weight belongs to the flight it was typed for
     setConfig(prev => ({ ...prev, payloadMode: (prev.payloadMode === 'manual' ? 'auto' : prev.payloadMode) as PayloadMode, manualPayload: '', seed: '' }));
     
@@ -238,6 +245,20 @@ export default function Dashboard() {
   // Handle ULD updates in edit mode (a single ULD, or several when a move swaps two of them)
   const [repackUld, setRepackUld] = useState(null);
 
+  // The flight edited by hand or refilled from a new OFP. The load stays, unless the aircraft changed.
+  // After the plan is issued, new weights or fuel make a new Loadsheet edition.
+  const handleFlightSave = useCallback((next) => {
+    if (next.aircraft_type !== flightData?.aircraft_type) {
+      setCargoData(null);
+      setManifestNumber(null);
+      setLoadsheetEdition(null);
+    } else {
+      setLoadsheetEdition(prev => reviseEdition(prev, next.weights_plan));
+    }
+    setFlightData(next);
+    setConfig(prev => ({ ...prev, displayUnit: next.payload_unit || prev.displayUnit }));
+  }, [flightData]);
+
   // Drop the flight, the load and the saved session. The settings the user chose for the display stay.
   const [confirmNew, setConfirmNew] = useState(false);
   const startNewFlight = useCallback(() => {
@@ -246,6 +267,7 @@ export default function Dashboard() {
     setFlightData(null);
     setCargoData(null);
     setManifestNumber(null);
+    setLoadsheetEdition(null);
     setSelectedScenario(null);
     setSelectedPreset(null);
     setEditMode(false);
@@ -264,6 +286,7 @@ export default function Dashboard() {
       config.loadingEvents
     ));
     setFlow(issuePlan);
+    setLoadsheetEdition(firstEdition(flightData.weights_plan));
   }, [plannedCargo, flightData, config.useRealWorldCompanies, config.loadingEvents]);
 
   // what the map shows while the load is being put on board
@@ -366,6 +389,7 @@ export default function Dashboard() {
                   status={PHASE_LABEL[flow.phase]}
                   lmc={lmc}
                   loadsheetCargo={flow.phase === 'complete' ? cargoData : plannedCargo}
+                  loadsheetEdition={loadsheetEdition}
                 />
                 <Button 
                   variant="outline" 
@@ -379,6 +403,16 @@ export default function Dashboard() {
               </div>
             )}
             
+            {flightData && (
+              <Button
+                variant="outline"
+                onClick={() => setEditFlightOpen(true)}
+                className="bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
+              >
+                <PenLine className="w-4 h-4 mr-2" />
+                Edit flight
+              </Button>
+            )}
             {flightData && (
               <Button
                 variant="outline"
@@ -535,10 +569,10 @@ export default function Dashboard() {
                   std={flightData.departure_time}
                   hasCargo={!!cargoData}
                   onIssue={handleIssue}
-                  onRevoke={() => { setFlow(revokePlan); setLoadingScript(null); }}
+                  onRevoke={() => { setFlow(revokePlan); setLoadingScript(null); setLoadsheetEdition(null); }}
                   onBegin={() => { const t = Date.now(); setNow(t); setFlow(f => beginLoading(f, t)); }}
                   onSpeed={(speed) => { const t = Date.now(); setNow(t); setFlow(f => setFlowSpeed(f, t, speed)); }}
-                  onReopen={() => { setFlow(resetFlow()); setLoadingScript(null); }}
+                  onReopen={() => { setFlow(resetFlow()); setLoadingScript(null); setLoadsheetEdition(null); }}
                 />
               </div>
               <div className="lg:col-span-2">
@@ -672,6 +706,16 @@ export default function Dashboard() {
           Not affiliated with any real airlines, cargo operators, or logistics companies.
         </div>
       </footer>
+      {flightData && (
+        <FlightEditor
+          open={editFlightOpen}
+          onOpenChange={setEditFlightOpen}
+          flight={flightData}
+          hasLoad={!!plannedCargo}
+          planning={planning}
+          onSave={handleFlightSave}
+        />
+      )}
       <AlertDialog open={confirmNew} onOpenChange={setConfirmNew}>
         <AlertDialogContent className="bg-slate-900 border-slate-700">
           <AlertDialogHeader className="">

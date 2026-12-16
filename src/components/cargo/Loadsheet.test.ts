@@ -71,6 +71,17 @@ describe('loadsheet', () => {
     expect(doc(flight())).toContain('STATUS PRELIM');
     expect(doc(flight(), load, 'LOADING COMPLETE')).toContain('STATUS FINAL');
   });
+  it('prints the edition and what was revised once the plan is issued', () => {
+    const base = { flightData: flight(), cargoData: load, manifestNumber: 'CGO-TEST', unit: 'KG', status: 'LOADING', now: new Date(Date.UTC(2026, 11, 9, 12, 0)) };
+    expect(renderLoadsheet(base)).not.toContain('EDNO');
+    const first = renderLoadsheet({ ...base, loadsheetEdition: { edition: 1, revised: [] } });
+    expect(first).toContain('EDNO 1  STATUS PRELIM');
+    expect(first).not.toContain('REVISED');
+    const second = renderLoadsheet({ ...base, loadsheetEdition: { edition: 2, revised: ['FUEL', 'LIMITS'] } });
+    expect(second).toContain('EDNO 2');
+    expect(second).toContain('REVISED: FUEL, LIMITS');
+    for (const line of second.split('\n')) expect(line.length).toBeLessThanOrEqual(80);
+  });
   it('stays in 80 columns of ASCII, in both units', () => {
     for (const f of [flight(), flight('LBS')]) {
       const text = doc(f);

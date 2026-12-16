@@ -28,6 +28,8 @@ export interface TextDocumentInput {
   lmc?: Lmc | null;
   /** print the packing instruction on the dangerous goods lines (off by default) */
   showPi?: boolean;
+  /** the edition of the Loadsheet once the loading plan is issued, and what the last revision changed */
+  loadsheetEdition?: { edition: number; revised: string[] } | null;
 }
 
 const unitOf = (unit?: string): TextUnit => (String(unit || 'KG').toUpperCase() === 'LBS' ? 'LBS' : 'KG');
@@ -289,7 +291,7 @@ export const renderNotoc = ({ flightData, cargoData, manifestNumber, unit: unitR
 };
 
 /** The Loadsheet: weights against limits, then the CG at zero fuel, takeoff and landing. */
-export const renderLoadsheet = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status }: TextDocumentInput): string => {
+export const renderLoadsheet = ({ flightData, cargoData, manifestNumber, unit: unitRaw, now = new Date(), status, loadsheetEdition }: TextDocumentInput): string => {
   const config = getAircraftConfig(flightData.aircraft_type);
   const unit = unitOf(unitRaw);
   const ulds: any[] = cargoData.ulds || [];
@@ -302,7 +304,9 @@ export const renderLoadsheet = ({ flightData, cargoData, manifestNumber, unit: u
   out.push(split('LOADSHEET', 'PAGE 1/1'));
   const flt = `FLT ${flightData.flight_number || 'N/A'}/${dateCode(departure || now)}  ${iataOf(flightData.origin) || '???'}-${iataOf(flightData.destination) || '???'}  ${flightData.aircraft_type || ''} ${flightData.registration || ''}`.trimEnd();
   out.push(split(flt, `UNITS ${unit}`));
-  out.push(split(`ISSUED ${dateCode(now)} ${zuluTime(now)}`, `STATUS ${/complete/i.test(status || '') ? 'FINAL' : 'PRELIM'}`));
+  const edno = loadsheetEdition && loadsheetEdition.edition > 0 ? `EDNO ${loadsheetEdition.edition}  ` : '';
+  out.push(split(`ISSUED ${dateCode(now)} ${zuluTime(now)}`, `${edno}STATUS ${/complete/i.test(status || '') ? 'FINAL' : 'PRELIM'}`));
+  if (loadsheetEdition && loadsheetEdition.revised.length > 0) out.push(`REVISED: ${loadsheetEdition.revised.join(', ')}`);
   out.push(rule('', '='));
 
   if (!sheet) {

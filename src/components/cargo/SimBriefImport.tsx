@@ -8,6 +8,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Plane, Download, AlertCircle, Loader2 } from 'lucide-react';
 import { parseSimBriefData } from './SimBriefParser';
 
+/** The latest OFP of a SimBrief pilot, parsed into flight data. Throws with a readable message. */
+export const fetchOfp = async (pilotId: string) => {
+  if (!pilotId) throw new Error('Please enter your SimBrief Pilot ID');
+  const url = `https://www.simbrief.com/api/xml.fetcher.php?username=${encodeURIComponent(pilotId)}&json=1`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Failed to fetch SimBrief data');
+  const data = await response.json();
+  if (data.fetch?.status === 'Error') throw new Error(data.fetch.message || 'SimBrief returned an error');
+  return parseSimBriefData(data);
+};
+
 export default function SimBriefImport({ onImport }) {
   const [pilotId, setPilotId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,20 +29,7 @@ export default function SimBriefImport({ onImport }) {
     setError(null);
 
     try {
-      if (!pilotId) throw new Error('Please enter your SimBrief Pilot ID');
-      const url = `https://www.simbrief.com/api/xml.fetcher.php?username=${pilotId}&json=1`;
-
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch SimBrief data');
-      
-      const data = await response.json();
-      
-      if (data.fetch?.status === 'Error') {
-        throw new Error(data.fetch.message || 'SimBrief returned an error');
-      }
-
-      // Parse SimBrief data
-      const flightData = parseSimBriefData(data);
+      const flightData = await fetchOfp(pilotId);
       onImport(flightData);
       
     } catch (err) {

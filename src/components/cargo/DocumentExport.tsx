@@ -21,9 +21,11 @@ interface DocumentExportProps {
   lmc?: Lmc | null;
   /** the cargo the loadsheet is made for: the issued plan until the loading is complete, then the real load */
   loadsheetCargo?: any;
+  /** the Loadsheet edition (EDNO) once the loading plan is issued */
+  loadsheetEdition?: { edition: number; revised: string[] } | null;
 }
 
-export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote, status, lmc, loadsheetCargo }: DocumentExportProps) {
+export default function DocumentExport({ flightData, cargoData, manifestNumber, displayUnit, scenarioNote, status, lmc, loadsheetCargo, loadsheetEdition }: DocumentExportProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewType, setPreviewType] = useState('manifest');
   const [isPrinting, setIsPrinting] = useState(false);
@@ -70,7 +72,7 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     }, 500);
   };
 
-  const input = { flightData, cargoData, manifestNumber, unit: displayUnit, status, lmc };
+  const input = { flightData, cargoData, manifestNumber, unit: displayUnit, status, lmc, loadsheetEdition };
   const hasLoadsheet = !!flightData?.weights_plan;
   const currentText = () => (previewType === 'notoc' ? renderNotoc : previewType === 'lmc' ? renderLmc : previewType === 'loadsheet' ? renderLoadsheet : renderManifest)(previewType === 'loadsheet' ? { ...input, cargoData: loadsheetCargo || cargoData } : input);
   const titleOf = (t: string) => (t === 'notoc' ? 'NOTOC' : t === 'lmc' ? 'LMC' : t === 'loadsheet' ? 'Loadsheet' : 'Cargo Manifest');

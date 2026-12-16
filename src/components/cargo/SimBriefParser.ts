@@ -28,6 +28,30 @@ export const resolveAircraft = (aircraft) => {
     : { type: FALLBACK_AIRCRAFT, supported: false, requested };
 };
 
+/**
+ * How much the aircraft can carry given the weights and fuel of a plan (in `unit`): the ceiling for
+ * the load. Falls back to the aircraft's own maximum when the plan has too little to work it out.
+ * Used by the SimBrief import and by the flight form, so both give the same ceiling.
+ */
+export const payloadPlanFor = (plan: { oew?: number; occupants?: number; max_zfw?: number; max_tow?: number; max_ldw?: number; takeoff?: number; landing?: number },
+  plannedPayload: number, aircraftType: string, unit: WeightUnit) => {
+  const aircraftConfig = AIRCRAFT_CONFIGS[aircraftType];
+  const aircraftMax = aircraftConfig?.maxPayload
+    ? (unit === 'KG' ? aircraftConfig.maxPayload : convertWeight(aircraftConfig.maxPayload, 'KG', 'LBS'))
+    : undefined;
+  return deriveCeiling({
+    planned_payload: plannedPayload,
+    oew: plan.oew || 0,
+    max_zfw: plan.max_zfw || 0,
+    max_tow: plan.max_tow || 0,
+    max_ldw: plan.max_ldw || 0,
+    plan_takeoff: plan.takeoff || 0,
+    plan_landing: plan.landing || 0,
+    occupants: plan.occupants || 0,
+    aircraft_max: aircraftMax
+  }, unit) || aircraftPlan(aircraftConfig, unit);
+};
+
 export const parseSimBriefData = (data) => {
   const general = data.general || {};
   const origin = data.origin || {};
@@ -48,21 +72,12 @@ export const parseSimBriefData = (data) => {
   const resolved = resolveAircraft(aircraft);
   const aircraftType = resolved.type;
   const aircraftConfig = AIRCRAFT_CONFIGS[aircraftType];
-  const aircraftMax = aircraftConfig?.maxPayload
-    ? (payloadUnit === 'KG' ? aircraftConfig.maxPayload : convertWeight(aircraftConfig.maxPayload, 'KG', 'LBS'))
-    : undefined;
-
-  const payloadPlan = deriveCeiling({
-    planned_payload: plannedPayload,
-    oew: num(weights.oew),
-    max_zfw: num(weights.max_zfw),
-    max_tow: num(weights.max_tow),
-    max_ldw: num(weights.max_ldw),
-    plan_takeoff: num(fuel.plan_takeoff),
-    plan_landing: num(fuel.plan_landing),
-    occupants: num(weights.pax_count_actual || weights.pax_count) * num(weights.pax_weight),
-    aircraft_max: aircraftMax
-  }, payloadUnit) || aircraftPlan(aircraftConfig, payloadUnit);
+  const weightsPlan = {
+    oew: num(weights.oew), occupants: num(weights.pax_count_actual || weights.pax_count) * num(weights.pax_weight),
+    max_zfw: num(weights.max_zfw), max_tow: num(weights.max_tow), max_ldw: num(weights.max_ldw),
+    taxi: num(fuel.taxi), ramp: num(fuel.plan_ramp), takeoff: num(fuel.plan_takeoff), landing: num(fuel.plan_landing)
+  };
+  const payloadPlan = payloadPlanFor(weightsPlan, plannedPayload, aircraftType, payloadUnit);
 
   if (!resolved.supported) {
     payloadPlan.messages.push({
@@ -98,11 +113,7 @@ export const parseSimBriefData = (data) => {
     flight_time: times.est_time_enroute || '',
     departure_time: times.sched_out || '',
     // the weights and fuel of the OFP, in payload_unit, for the loadsheet
-    weights_plan: {
-      oew: num(weights.oew), occupants: num(weights.pax_count_actual || weights.pax_count) * num(weights.pax_weight),
-      max_zfw: num(weights.max_zfw), max_tow: num(weights.max_tow), max_ldw: num(weights.max_ldw),
-      taxi: num(fuel.taxi), ramp: num(fuel.plan_ramp), takeoff: num(fuel.plan_takeoff), landing: num(fuel.plan_landing)
-    },
+    weights_plan: weightsPlan,
     cruise_altitude: general.initial_altitude || '',
     cost_index: general.costindex || '',
     raw_data: data
