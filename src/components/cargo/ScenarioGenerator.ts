@@ -44,7 +44,7 @@ export const SCENARIOS = {
       'Armed escort may be required at destination'
     ],
     documentNotes: 'HIGH VALUE - SECURE HANDLING REQUIRED',
-    flags: ['VAL']
+    flags: []
   },
   live_animal: {
     id: 'live_animal',
@@ -83,7 +83,7 @@ export const SCENARIOS = {
     name: 'Humanitarian Relief',
     icon: '🤝',
     description: 'Emergency relief supplies for disaster response',
-    cargoCategories: ['general_freight', 'pharmaceuticals'],
+    cargoCategories: ['general_freight', 'pharmaceuticals', 'textiles', 'industrial_machinery'],
     forceCategories: false,
     dispatcherRemarks: [
       'HUMANITARIAN MISSION: Relief supplies for disaster area',
@@ -106,7 +106,7 @@ export const SCENARIOS = {
       'Special ground handling procedures in effect'
     ],
     documentNotes: 'GOVERNMENT/MILITARY CHARTER',
-    flags: ['VAL']
+    flags: []
   },
   perishable_express: {
     id: 'perishable_express',

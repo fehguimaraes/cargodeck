@@ -9,6 +9,7 @@ import {
   Sparkles, Package, Settings2, X
 } from 'lucide-react';
 import { SCENARIOS, PRESETS } from './ScenarioGenerator';
+import { CARGO_CATEGORIES } from './CargoCategories';
 
 export default function ScenarioSelector({ 
   selectedScenario, 
@@ -98,6 +99,9 @@ export default function ScenarioSelector({
                     {scenario.name}
                   </Label>
                   <p className="text-xs text-slate-500 mt-1">{scenario.description}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Mix: {scenario.cargoCategories.map(c => CARGO_CATEGORIES[c]?.name || c).join(', ')}
+                  </p>
                   {scenario.flags?.length > 0 && (
                     <div className="flex gap-1 mt-2">
                       {scenario.flags.map(flag => (

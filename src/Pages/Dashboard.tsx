@@ -206,6 +206,8 @@ export default function Dashboard() {
         payloadUnit: payloadPlan.unit,
         cargoMode: effectiveCargoMode,
         primaryCategory: effectivePrimaryCategory,
+        // a scenario that does not force one category still sets which ones the mix draws from
+        categories: scenario && !scenario.forceCategories && config.cargoMode !== 'single' ? scenario.cargoCategories : undefined,
         useRealWorldCompanies: config.useRealWorldCompanies,
         scenario: scenario,
         origin: flightData.origin,
