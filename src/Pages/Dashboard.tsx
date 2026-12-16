@@ -42,21 +42,24 @@ import { getAircraftConfig, convertWeight } from '@/components/cargo/AircraftDat
 import { aircraftPlan, targetPayload } from '@/components/cargo/PayloadPlanner';
 import { createRng, newSeed, parseSeed } from '@/components/cargo/Random';
 import SeedBadge from '@/components/cargo/SeedBadge';
+import { loadSession, saveSession, clearSession } from '@/components/cargo/Session';
 import type { PayloadMode } from '@/components/cargo/PayloadPlanner';
 
 export default function Dashboard() {
-  const [flightData, setFlightData] = useState(null);
+  // what the last visit left in this browser (nothing leaves it), read once
+  const [restored] = useState(() => loadSession());
+  const [flightData, setFlightData] = useState(restored?.flightData ?? null);
   // the load as planned; `cargoData` below adds what has happened during the loading
-  const [plannedCargo, setCargoData] = useState(null);
-  const [manifestNumber, setManifestNumber] = useState(null);
+  const [plannedCargo, setCargoData] = useState(restored?.plannedCargo ?? null);
+  const [manifestNumber, setManifestNumber] = useState(restored?.manifestNumber ?? null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [editMode, setEditMode] = useState(false);
-  const [selectedScenario, setSelectedScenario] = useState(null);
-  const [selectedPreset, setSelectedPreset] = useState(null);
+  const [selectedScenario, setSelectedScenario] = useState(restored?.selectedScenario ?? null);
+  const [selectedPreset, setSelectedPreset] = useState(restored?.selectedPreset ?? null);
   
   // The stage of the load: planning, plan issued, loading, complete. Only planning allows edits.
-  const [flow, setFlow] = useState(initialFlow);
-  const [loadingScript, setLoadingScript] = useState<LoadingScript | null>(null);
+  const [flow, setFlow] = useState(() => restored?.flow ?? initialFlow());
+  const [loadingScript, setLoadingScript] = useState<LoadingScript | null>(restored?.loadingScript ?? null);
   const [now, setNow] = useState(() => Date.now());
   const planning = canEdit(flow);
 
@@ -107,8 +110,30 @@ export default function Dashboard() {
     seed: '',
     displayUnit: 'KG',
     useRealWorldCompanies: true,
-    loadingEvents: 'random' as 'random' | 'none'
+    loadingEvents: 'random' as 'random' | 'none',
+    ...(restored?.config ?? {})
   });
+
+  // Keep the session in this browser: shortly after every change, every few seconds while the load
+  // is going on board (so a closed tab loses little), and when the page is hidden.
+  const sessionRef = React.useRef<any>(null);
+  sessionRef.current = { flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript };
+  useEffect(() => {
+    const id = setTimeout(() => saveSession(sessionRef.current), 300);
+    return () => clearTimeout(id);
+  }, [flightData, plannedCargo, manifestNumber, config, selectedScenario, selectedPreset, flow, loadingScript]);
+  useEffect(() => {
+    if (flow.phase !== 'loading') return;
+    const id = setInterval(() => saveSession(sessionRef.current), 5000);
+    return () => clearInterval(id);
+  }, [flow.phase]);
+  useEffect(() => {
+    const flush = () => saveSession(sessionRef.current);
+    const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', hidden); };
+  }, []);
 
   // Validation results - recalculated when cargo changes
   const validationResults = useMemo(() => {
@@ -581,6 +606,7 @@ export default function Dashboard() {
                       </Button>
                       <Button 
                         onClick={() => {
+                          clearSession();
                           setFlightData(null);
                           setCargoData(null);
                           setSelectedScenario(null);

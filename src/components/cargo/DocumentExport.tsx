@@ -84,9 +84,15 @@ export default function DocumentExport({ flightData, cargoData, manifestNumber, 
     const blob = new Blob([currentText()], { type: 'text/plain;charset=us-ascii' });
     const a = window.document.createElement('a');
     a.href = URL.createObjectURL(blob);
+    // where the download attribute is ignored (some mobile browsers) the text opens in a new tab,
+    // so the tab with the session is not replaced
+    a.target = '_blank';
+    a.rel = 'noopener';
+    window.document.body.appendChild(a);
     a.download = `${previewType === 'notoc' ? 'NOTOC' : previewType === 'lmc' ? 'LMC' : previewType === 'loadsheet' ? 'LOADSHEET' : 'MANIFEST'}-${manifestNumber || 'CARGODECK'}.txt`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
 
   return (
