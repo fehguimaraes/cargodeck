@@ -371,7 +371,7 @@ export default function Dashboard() {
                   variant="outline" 
                   onClick={regenerateCargo}
                   disabled={!planning}
-                  className="border-slate-600 text-slate-300 hover:bg-slate-800"
+                  className="bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Regenerate
@@ -383,7 +383,7 @@ export default function Dashboard() {
               <Button
                 variant="outline"
                 onClick={() => (plannedCargo ? setConfirmNew(true) : startNewFlight())}
-                className="border-slate-600 text-slate-300 hover:bg-slate-800"
+                className="bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
               >
                 <Plane className="w-4 h-4 mr-2" />
                 New flight
@@ -618,7 +618,7 @@ export default function Dashboard() {
                       <Button 
                         onClick={regenerateCargo}
                         variant="outline"
-                        className="w-full border-slate-600 text-slate-300"
+                        className="w-full bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
                       >
                         <RefreshCw className="w-4 h-4 mr-2" />
                         Regenerate (Keep Locked ULDs)
@@ -626,7 +626,7 @@ export default function Dashboard() {
                       <Button 
                         onClick={() => generateCargo(false)}
                         variant="outline"
-                        className="w-full border-slate-600 text-slate-300"
+                        className="w-full bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
                       >
                         <Sparkles className="w-4 h-4 mr-2" />
                         Full Regenerate
@@ -634,7 +634,7 @@ export default function Dashboard() {
                       <Button 
                         onClick={() => setConfirmNew(true)}
                         variant="outline"
-                        className="w-full border-slate-600 text-slate-300"
+                        className="w-full bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white disabled:opacity-40"
                       >
                         <Plane className="w-4 h-4 mr-2" />
                         Import New Flight
