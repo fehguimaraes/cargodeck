@@ -27,6 +27,7 @@ export const generateCargoLoad = ({
   payloadUnit,
   cargoMode = 'mixed',
   primaryCategory = 'general_freight',
+  categories = undefined,
   useRealWorldCompanies = false,
   scenario = null,
   origin = '',
@@ -40,6 +41,8 @@ export const generateCargoLoad = ({
   payloadUnit: string;
   cargoMode?: string;
   primaryCategory?: string;
+  /** the categories a mixed load draws from (a scenario's mix); all of them when missing or empty */
+  categories?: string[];
   useRealWorldCompanies?: boolean;
   scenario?: { documentNotes?: string } | null;
   /** ICAO codes: they decide which categories and commodities are likely, or possible at all */
@@ -69,9 +72,10 @@ export const generateCargoLoad = ({
 
   // A shipment is one air waybill: one commodity, one shipper, one consignee. A big one fills several ULDs.
   // Get available categories
+  const known = (categories || []).filter(c => c in CARGO_CATEGORIES);
   const availableCategories = cargoMode === 'single' 
     ? [primaryCategory]
-    : Object.keys(CARGO_CATEGORIES);
+    : known.length > 0 ? known : Object.keys(CARGO_CATEGORIES);
 
   // Lay out every free position first: which ULD type goes where, and how much room that is.
   const sectionOrder = ['mainDeck', 'forwardHold', 'aftHold', 'bulk'];

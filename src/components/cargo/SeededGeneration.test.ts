@@ -4,6 +4,8 @@ import { createRng, DATA_VERSION } from './Random';
 import { targetPayload, aircraftPlan } from './PayloadPlanner';
 import { AIRCRAFT_CONFIGS } from './AircraftData';
 import { FROZEN_COMMODITIES } from './Refrigeration';
+import { SCENARIOS } from './ScenarioGenerator';
+import { CARGO_CATEGORIES } from './CargoCategories';
 
 const SEED = `CD${DATA_VERSION}-7K3QX9AB`;
 const inputs = { aircraftType: 'B77F', totalPayload: 80000, payloadUnit: 'KG' };
@@ -110,5 +112,39 @@ describe('generator realism', () => {
   it('gives most waybills the operator\'s own prefix', () => {
     const own = all.filter(u => u.awb_number.startsWith('369-')).length;
     expect(own / all.length).toBeGreaterThan(0.4);
+  });
+});
+
+describe('scenario categories', () => {
+  const base = { aircraftType: 'B77F', totalPayload: 60000, payloadUnit: 'KG' };
+  it('draws a mixed load only from the categories it is given', () => {
+    for (const n of ['A', 'B', 'C']) {
+      const load = generateCargoLoad({ ...base, categories: ['pharmaceuticals', 'textiles'], seed: `CD${DATA_VERSION}-CATS000${n}` });
+      expect(load.ulds.length).toBeGreaterThan(0);
+      for (const u of load.ulds) expect(['pharmaceuticals', 'textiles']).toContain(u.category);
+    }
+  });
+  it('is the same load for the same seed and categories', () => {
+    const a = generateCargoLoad({ ...base, categories: ['general_freight', 'textiles'], seed: `CD${DATA_VERSION}-CATS0001` });
+    const b = generateCargoLoad({ ...base, categories: ['general_freight', 'textiles'], seed: `CD${DATA_VERSION}-CATS0001` });
+    expect(a).toEqual(b);
+  });
+  it('falls back to every category when the list is empty or unknown', () => {
+    const seed = `CD${DATA_VERSION}-CATS0002`;
+    const all = generateCargoLoad({ ...base, seed });
+    expect(generateCargoLoad({ ...base, categories: [], seed })).toEqual(all);
+    expect(generateCargoLoad({ ...base, categories: ['nope'], seed })).toEqual(all);
+  });
+  it('a humanitarian load has no e-commerce or electronics', () => {
+    for (let i = 0; i < 6; i++) {
+      const load = generateCargoLoad({ ...base, categories: SCENARIOS.humanitarian.cargoCategories, seed: `CD${DATA_VERSION}-HUMA000${i}` });
+      for (const u of load.ulds) expect(['ecommerce', 'electronics']).not.toContain(u.category);
+    }
+  });
+  it('every scenario lists categories that exist, and a mixed one has at least two', () => {
+    for (const s of Object.values(SCENARIOS) as any[]) {
+      for (const c of s.cargoCategories) expect(Object.keys(CARGO_CATEGORIES)).toContain(c);
+      if (!s.forceCategories) expect(s.cargoCategories.length).toBeGreaterThanOrEqual(2);
+    }
   });
 });
