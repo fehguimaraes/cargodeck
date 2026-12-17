@@ -9,6 +9,7 @@ import { partLabel } from './ShipmentInfo';
 import { shcFor, impFor, dgImp, piecesOf } from './SpecialHandling';
 import { iataOf } from './Airports';
 import { buildLoadsheet } from './Loadsheet';
+import { formatRange } from './Temperature';
 import { LMC_WEIGHT_LIMIT, LMC_CG_LIMIT } from './Lmc';
 import type { Lmc } from './Lmc';
 import { formatClock } from './Loading';
@@ -344,6 +345,28 @@ export const renderLoadsheet = ({ flightData, cargoData, manifestNumber, unit: u
   out.push(cgRow('LW CG', sheet.cg.lw));
   if (sheet.cg.tow === null) out.push('TOW AND LW CG: NO MEASURED FUEL DATA FOR THIS AIRCRAFT.');
   if (!sheet.cg.measured) out.push('ZFW CG IS AN APPROXIMATION FOR THIS AIRCRAFT.');
+
+  // RMKS: the temperature to set per compartment (one setting each, +4 C at the lowest)
+  const rmks: string[] = [];
+  for (const t of sheet.temps) {
+    const label = t.name.toUpperCase();
+    if (t.conflict) {
+      const groups = new Map<string, string[]>();
+      for (const d of t.dependent) groups.set(formatRange(d.range), [...(groups.get(formatRange(d.range)) || []), d.position]);
+      const parts = [...groups].map(([range, positions]) => `${range} (${positions.join(' ')})`).join(' VS ');
+      rmks.push(...wrap(`*** ${label}: TEMP CONFLICT ${parts}. MOVE ONE OF THEM. ***`, '', '    '));
+    } else if (t.range && t.key === 'bulk') {
+      rmks.push(...wrap(`${label}: HEATED ONLY, NO COOLING. CARGO NEEDS ${formatRange(t.range)}.`, '', '    '));
+    } else if (t.range) {
+      rmks.push(...wrap(`${label}: SET ${t.setpoint! > 0 ? '+' : ''}${t.setpoint}C (CARGO NEEDS ${formatRange(t.range)})`, '', '    '));
+    }
+  }
+  const ownCooling = sheet.temps.reduce((n, t) => n + t.ownCooling, 0);
+  if (ownCooling > 0) rmks.push(...wrap(`${ownCooling} ULD(S) CARRY THEIR OWN COOLING (ACTIVE UNIT, ICE OR INSULATED PACKAGING). NOT AFFECTED BY THE COMPARTMENT SETTING.`, '', '    '));
+  if (rmks.length > 0) {
+    out.push(rule('RMKS'));
+    out.push(...rmks);
+  }
 
   if (sheet.warnings.length > 0) {
     out.push(rule('', '='));

@@ -76,10 +76,10 @@ describe('generation fingerprint', () => {
   };
 
   it('is unchanged for the data version', () => {
-    expect(DATA_VERSION).toBe(11);
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('46 ULDs, 78454 kg, 206a0b6');
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { operator: 'BOX' })).toBe('39 ULDs, 80000 kg, a3d73b8');
-    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('40 ULDs, 78590 kg, 531ac384');
+    expect(DATA_VERSION).toBe(12);
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`)).toBe('39 ULDs, 77864 kg, 2a77732f');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { operator: 'BOX' })).toBe('44 ULDs, 77866 kg, cfb1c574');
+    expect(fingerprint(`CD${DATA_VERSION}-7K3QX9AB`, { origin: 'CYHZ', destination: 'VHHH' })).toBe('41 ULDs, 80000 kg, a4e08207');
   });
 });
 

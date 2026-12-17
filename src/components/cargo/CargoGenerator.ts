@@ -11,6 +11,8 @@ import { sectionRows, positionRow } from './Adjacency';
 import { resolveRoute, categoryWeight } from './RouteProfiles';
 import { pickDgEntry, makeDgLine, buildNotocItems } from './DangerousGoods';
 import { usesActiveUnit, bulkAllowed, activeUnitFor, COMMODITY_TEMPERATURE } from './Refrigeration';
+import { airRange, fitsRange, mergeRange } from './Temperature';
+import type { TempRange } from './Temperature';
 import type { DgEntry } from './DangerousGoods';
 import type { Rng } from './Random';
 
@@ -131,6 +133,15 @@ export const generateCargoLoad = ({
     const usedConsignees: string[] = [];
     let shipment: Shipment | null = null;
 
+    // Each compartment has one temperature setting, so what the cargo in it needs from the air must
+    // overlap. Cargo that carries its own cooling (active unit, dry ice, or needing less than the
+    // +4 C the aircraft can give) does not count. See Temperature.ts.
+    const sectionAir: Record<string, TempRange | null> = {};
+    const airOf = (s: Shipment, sectionKey: string): TempRange | null => {
+      if (s.onDryIce || (s.active && activeUnitFor(sectionKey))) return null;
+      return airRange(COMMODITY_TEMPERATURE[s.description]?.range || CARGO_CATEGORIES[s.category]?.tempRange);
+    };
+
     // One shipment: category and commodity picked for the route and the density needed, then its
     // company, waybill, packaging and refrigeration. The bulk hold only takes what may go there.
     const newShipment = (sectionKey: string): Shipment => {
@@ -143,6 +154,11 @@ export const generateCargoLoad = ({
         const onDryIce = dg?.id === 'UN1845';
         const notifiable = !!dg && dg.notoc !== false;
         if (sectionKey === 'bulk' && !bulkAllowed(description, onDryIce, notifiable) && attempt < 12) continue;
+        const active = usesActiveUnit(category, description, onDryIce, draftRng.next());
+        const needs = onDryIce || (active && activeUnitFor(sectionKey))
+          ? null
+          : airRange(COMMODITY_TEMPERATURE[description]?.range || CARGO_CATEGORIES[category]?.tempRange);
+        if (!fitsRange(needs, sectionAir[sectionKey] || null) && attempt < 12) continue;
 
         usedDescriptions.push(description);
         const shipper = getRandomCompany(category, 'shipper', usedShippers, { useRealWorld: useRealWorldCompanies, rng: draftRng, near: route.origin });
@@ -158,7 +174,7 @@ export const generateCargoLoad = ({
           dg,
           onDryIce,
           notifiable,
-          active: usesActiveUnit(category, description, onDryIce, draftRng.next()),
+          active,
           density: sampleDensity(category, draftRng),
           remaining: shipmentSize(category, draftRng)
         };
@@ -175,10 +191,16 @@ export const generateCargoLoad = ({
       if (shipment && shipment.remaining > 0 && slot.sectionKey === 'bulk' && !bulkAllowed(shipment.description, shipment.onDryIce, shipment.notifiable)) {
         shipment.remaining = 0;
       }
+      // ... or when what it needs from the air does not match what the compartment already holds
+      if (shipment && shipment.remaining > 0 && !fitsRange(airOf(shipment, slot.sectionKey), sectionAir[slot.sectionKey] || null)) {
+        shipment.remaining = 0;
+      }
       if (!shipment || shipment.remaining <= 0) {
         shipment = newShipment(slot.sectionKey);
       }
       shipment.remaining--;
+      const needsAir = airOf(shipment, slot.sectionKey);
+      if (needsAir) sectionAir[slot.sectionKey] = mergeRange(needsAir, sectionAir[slot.sectionKey] || null);
 
       // frozen and active-cooled goods get a refrigerated unit of their own
       const active = shipment.active ? activeUnitFor(slot.sectionKey) : null;
