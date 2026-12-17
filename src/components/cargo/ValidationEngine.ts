@@ -5,6 +5,7 @@ import { areUldsAdjacent } from './Adjacency';
 import { segregationConflict, needsAccess, SEGREGATION_NOTE } from './DangerousGoods';
 import type { DgLine } from './DangerousGoods';
 import { isFrozen } from './Refrigeration';
+import { compartmentTemps, formatRange } from './Temperature';
 
 const iceKg = (u: any): number =>
   (u.dg_items || []).filter((l: DgLine) => l.un === 'UN1845').reduce((n: number, l: DgLine) => n + l.totalNet, 0);
@@ -196,6 +197,28 @@ const RULES = {
         failed: true,
         message: conflicts.map(c => `${c.a === c.b ? c.a : `${c.a} / ${c.b}`}: ${c.reason}`).join('; '),
         affectedUlds: conflicts.flatMap(c => [c.a, c.b])
+      };
+    }
+  },
+  compartmentTemperature: {
+    id: 'compartmentTemperature',
+    name: 'Compartment Temperature',
+    description: 'Each compartment has one temperature setting (the 777F air conditioning cannot go below +4 C). Units that depend on the compartment air and need different temperatures, such as cool-chain cargo and live animals, cannot share a compartment. Cargo that carries its own cooling does not count.',
+    level: VALIDATION_LEVELS.ATTENTION,
+    configurable: true,
+    defaultEnabled: true,
+    check: (ulds, context) => {
+      if (!context?.aircraftConfig) return { failed: false };
+      const conflicts = compartmentTemps(ulds, context.aircraftConfig).filter(c => c.conflict);
+      if (conflicts.length === 0) return { failed: false };
+      const text = conflicts.map(c => {
+        const needs = [...new Set(c.dependent.map(d => `${formatRange(d.range)}`))].join(' vs ');
+        return `${c.name}: ${needs}`;
+      });
+      return {
+        failed: true,
+        message: `Different temperatures in one compartment: ${text.join('; ')}. Move one of them to another compartment.`,
+        affectedUlds: conflicts.flatMap(c => c.dependent.map(d => d.uld))
       };
     }
   },

@@ -90,3 +90,31 @@ describe('loadsheet', () => {
     }
   });
 });
+
+describe('loadsheet temperature remarks', () => {
+  const unit = (uld_id: string, section: string, temp_requirement: string) =>
+    ({ uld_id, section, position: uld_id, temp_requirement, weight: 1000, dg_items: [] });
+  const withUlds = (ulds: any[]) => doc(flight(), { ...load, ulds });
+
+  it('suggests a setting per compartment that needs one', () => {
+    const text = withUlds([unit('AAA1', 'forwardHold', '+2°C to +8°C')]);
+    expect(text).toContain('RMKS');
+    expect(text).toContain('FORWARD LOWER HOLD: SET +6C (CARGO NEEDS +4/+8C)');
+  });
+
+  it('puts a conflict in the remarks and in the warnings', () => {
+    const text = withUlds([unit('AAA1', 'mainDeck', '+2°C to +8°C'), unit('BBB2', 'mainDeck', '+15°C to +25°C')]);
+    expect(text).toContain('TEMP CONFLICT');
+    expect(text).toContain('*** TEMPERATURE CONFLICT IN MAIN DECK ***');
+  });
+
+  it('says cargo with its own cooling is not affected by the setting', () => {
+    const text = withUlds([unit('AAA1', 'aftHold', '0°C to +4°C')]);
+    expect(text).toContain('CARRY THEIR OWN COOLING');
+    expect(text).not.toContain('SET ');
+  });
+
+  it('has no remarks when nothing is temperature controlled', () => {
+    expect(withUlds([{ uld_id: 'AAA1', section: 'mainDeck', position: 'AL', weight: 1000, dg_items: [] }])).not.toContain('RMKS');
+  });
+});

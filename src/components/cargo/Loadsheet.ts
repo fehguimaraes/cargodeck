@@ -7,6 +7,8 @@
 
 import { calculateZfwCg, calculateCgWithFuel, cgLimits, cgIsMeasured } from './CenterOfGravity';
 import { convertWeight } from './AircraftData';
+import { compartmentTemps } from './Temperature';
+import type { CompartmentTemp } from './Temperature';
 
 export interface WeightsPlan {
   oew?: number; occupants?: number; max_zfw?: number; max_tow?: number; max_ldw?: number;
@@ -20,6 +22,7 @@ export interface CompartmentLine { key: string; name: string; ulds: number; kg: 
 export interface Loadsheet {
   oew: number; occupants: number; cargo: number;
   compartments: CompartmentLine[];
+  temps: CompartmentTemp[];
   lines: LoadsheetLine[];
   fuel: { ramp: number; taxi: number; takeoff: number; burn: number; landing: number };
   cg: { zfw: number; zfwLimits?: { forward: number; aft: number }; tow: number | null; lw: number | null; measured: boolean };
@@ -67,10 +70,12 @@ export const buildLoadsheet = (flightData: any, ulds: any[], config: any): Loads
   const names = ['ZFW OVER MZFW', 'TOW OVER MTOW', 'LW OVER MLW'];
   lines.forEach((l, i) => { if (l.over) warnings.push(`${names[i]} BY ${Math.round(-(l.margin as number))} KG`); });
   compartments.filter(c => c.over).forEach(c => warnings.push(`${c.name.toUpperCase()} OVER LIMIT BY ${Math.round(-(c.margin as number))} KG`));
+  const temps = compartmentTemps(ulds, config);
+  temps.filter(t => t.conflict).forEach(t => warnings.push(`TEMPERATURE CONFLICT IN ${t.name.toUpperCase()}`));
   if (limits && (cgZfw < limits.forward || cgZfw > limits.aft)) warnings.push('ZFW CG OUTSIDE LIMITS');
 
   return {
-    oew, occupants, cargo, compartments, lines,
+    oew, occupants, cargo, compartments, temps, lines,
     fuel: { ramp: kg(plan.ramp), taxi: kg(plan.taxi), takeoff, burn: Math.max(0, takeoff - landing), landing },
     cg: { zfw: cgZfw, zfwLimits: limits, tow: cgTow, lw: cgLw, measured: cgIsMeasured(config) },
     warnings
