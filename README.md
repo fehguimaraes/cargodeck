@@ -2,9 +2,9 @@
 
 A freight dispatch and load-planning simulator for flight-sim pilots, built around the **Boeing 777F**.
 
-Give it a flight (import a SimBrief OFP or type one in) and it builds a believable cargo load for it: shipments, ULDs, weights, dangerous goods, temperature-controlled cargo, a position-by-position loading plan and the paperwork that goes with it, in the style of a legacy airline system.
+Give it a flight (import a SimBrief OFP or type one in) and it builds a believable cargo load for it: shipments, ULDs, weights, dangerous goods, temperature-controlled cargo, a position-by-position loading plan and the paperwork that goes with it (cargo manifest, NOTOC, loadsheet, last minute changes), in the style of a legacy airline system.
 
-**Live app:** https://cargodeck.dockhouse.dev/
+**Live app:** https://cargodeck.dockhouse.dev/ · free for personal and flight-sim use ([PolyForm Noncommercial](LICENSE))
 
 ![Dashboard](docs/dashboard.png)
 
@@ -19,10 +19,10 @@ Give it a flight (import a SimBrief OFP or type one in) and it builds a believab
 - **Position map.** The positions are drawn as they sit in the aircraft, empty or occupied, coloured by content, with a tooltip per position. With **Edit** on, drag a ULD onto a position to move it or onto another ULD to swap. Allowed targets light up, refused ones are dimmed with the reason, and the same rules apply as in the edit dialog.
 - **ULD identification.** Each unit has an ID like `PMC48213ZP`: type, five-digit serial and the two-letter IATA code of its owner. Most units belong to the operator of the flight; the rest to other carriers and ULD lessors.
 - **Repack.** Move the contents of a unit into another type or position (a pallet into a container, a main deck unit into a hold), for example to get a Cargo Aircraft Only package where it is allowed or to fix an overweight unit.
-- **Dangerous goods.** UN numbers, classes, packing groups, packing instructions, ERG codes, Cargo Aircraft Only (CAO) packages, lithium batteries (including Section II) and dry ice. CAO packages that need to be reachable go on the main deck only. The NOTOC lists every line and checks segregation pair by pair.
-- **Temperature control.** Per-commodity ranges; frozen goods go in active refrigerated units (or on dry ice), never in the bulk hold; the bulk hold is heated, not cooled, and the documents say so.
-- **Validation.** Weight and structural limits, heavy cargo, CG envelope, CAO access, segregation and more, with an explanation for each rule. Changes in the edit dialog or on the map show what they fix or break.
-- **Centre of gravity.** For the 777F the ZFW CG is calculated with a model measured on the PMDG 777F for MSFS 2024 (the value the EFB shows), and the forward limit follows the ZFW (about 14.5 to 17.0 % MAC, aft about 45), read from the EFB envelope. Other aircraft use a rough approximation and say so in the documents.
+- **Dangerous goods.** UN numbers, classes, packing groups, packing instructions, ERG codes, Cargo Aircraft Only (CAO) packages, lithium batteries (including Section II) and dry ice, which has its own limit per deck and is checked against chilled cargo and live animals. CAO packages that need to be reachable go on the main deck only. The NOTOC lists every line and checks segregation pair by pair.
+- **Temperature control.** Per-commodity ranges; frozen goods go in active refrigerated units (or on dry ice), never in the bulk hold; the bulk hold is heated, not cooled, and the documents say so. The NOTOC carries a cargo temperature request line for the temperature-controlled units.
+- **Validation.** Weight and structural limits, the PMDG loading limit of each compartment, heavy cargo, CG envelope, CAO access, segregation, dry ice rules and more, with an explanation for each rule. Changes in the edit dialog or on the map show what they fix or break.
+- **Centre of gravity.** For the 777F the **ZFW, TOW and LW CG** are calculated with a model measured on the PMDG 777F for MSFS 2024 (the values the EFB shows). The fuel moment is interpolated from 13 EFB readings with no cargo, from 10 t to full tanks, and the same table is used for landing; two readings with cargo agree within 0.03 % MAC. The forward ZFW limit follows the ZFW (about 14.5 to 17.0 % MAC, aft about 45), read from the EFB envelope. Other aircraft use a rough approximation for the ZFW and show N/A for TOW and LW.
 - **Seeds.** Every manifest has a seed (`CD<version>-XXXXXXXX`). The same seed and inputs always give the same load. Copy the seed to rebuild the same flight later.
 
 ## Loading flow
@@ -39,20 +39,28 @@ These limits are the simulation's own, not any operator's.
 
 ## Documents
 
-The **Cargo Manifest**, the **NOTOC** and, after changes, the **LMC** are plain ASCII, 80 columns, the way a legacy line printer would put them out. The on-screen preview, print, copy and `.txt` download are all the same text.
+The **Cargo Manifest**, the **NOTOC**, the **Loadsheet** and, after changes, the **LMC** are plain ASCII, 80 columns, the way a legacy line printer would put them out. The on-screen preview, print, copy and `.txt` download are all the same text.
 
 ![Cargo manifest](docs/manifest.png)
 
-The manifest has the flight line (UTC times), the loading list per section with SHC codes, empty positions, totals with the payload to put in SimBrief, the air waybill list with shipper and consignee, and special instructions (temperatures, live animals, remarks). The NOTOC has the dangerous goods lines with position and ULD, the segregation check, handling notes, the standard statement about damaged or leaking packages and blank signature lines. Each document shows the stage of the load.
+The manifest has the flight line (UTC times), the loading list per section with SHC codes, empty positions, totals with the payload to put in SimBrief, the air waybill list with shipper and consignee, and special instructions (temperatures, live animals, remarks). Each document shows the stage of the load.
+
+The **NOTOC** is a table of the dangerous goods (UN number, class, pieces, net quantity, IMP code, CAO, ERG) with the ULD and position of each line, an "other special load" table (perishables, live animals), the cargo temperature request, the dry ice summary, segregation and handling notes, the standard statement about damaged or leaking packages and blank signature lines.
+
+![NOTOC](docs/notoc.png)
+
+The **Loadsheet** has the weights against their limits (ZFW, TOW, LW) with the margins, the fuel, the load by compartment against the PMDG limit of each one (the figures to type in the EFB) and the ZFW, TOW and LW CG. It is **PRELIM** until the loading is complete, then **FINAL**. If the weights or the fuel change after the plan is issued, a new edition (EDNO 2, 3...) is printed with a line saying what was revised.
+
+![Loadsheet](docs/loadsheet.png)
 
 ## How far to trust the data
 
 This is a **simulation**, not a weight-and-balance tool, and the data says so file by file.
 
-- The 777F position layout follows a layout reference, not a loading manual. Section limits, ULD tares, volumes, the refrigerated units and the CG envelope are rounded or simplified figures.
+- The 777F position layout follows a layout reference, not a loading manual. The compartment limits are the ones the PMDG 777F enforces in the EFB (main deck 62,655, forward hold 20,707, aft hold 17,278, bulk 2,924 kg); ULD tares, volumes, the refrigerated units and the CG envelope are rounded or simplified figures. The dry ice limits per deck and the cargo temperature wording should be checked against the FCOM.
 - The dangerous goods table, packing instructions, ERG codes and the segregation matrix are approximations of the IATA DGR written from memory. The SHC codes are too. Check them against the current manuals before relying on them for anything.
-- The CG model covers the 777F ZFW only (no fuel, and the empty weight is the one the PMDG shows). The forward limit is read from a chart, good to about ±0.5 % MAC.
-- Not modelled yet: the centreline position A, 16/20 ft pallets across two rows (ABL/ABR), per-position weight limits.
+- The CG model covers the 777F only, with the empty weight the PMDG shows. The forward ZFW limit is read from a chart, good to about ±0.5 % MAC.
+- Not modelled yet: limits (envelope) for the TOW and LW CG, stab trim (a few readings are kept in `StabTrim.ts`, unused), the centreline position A, 16/20 ft pallets across two rows (ABL/ABR), per-position weight limits.
 - The other aircraft in `src/components/cargo/AircraftData.ts` are kept but hidden (`listed: false`); their data is the original project's and unverified.
 - Changing generation data means bumping `DATA_VERSION` (seeds carry it, so old manifests are flagged).
 
@@ -67,11 +75,11 @@ npm run build
 
 Every push to `main` is built and published to GitHub Pages by a GitHub Action, with the custom domain set in `public/CNAME`.
 
-The app keeps no data on a server. Only the validation rules you switch on or off are stored in your browser. The site counts visits with Cloudflare Web Analytics: page views only, no cookies, nothing from your session.
+The site counts visits with Cloudflare Web Analytics: page views only, no cookies, nothing from your session.
 
 ## Your session
 
-CargoDeck keeps your session (the flight, the load, your edits and how far the loading got) in your own browser, so a reload or a closed tab does not lose it. A loading that was running comes back paused where it stopped. Your session is never sent anywhere, there is no account and no server-side storage; clearing the site data of your browser removes it, and "Import New Flight" starts clean.
+CargoDeck keeps your session (the flight, the load, your edits, the loadsheet edition, the validation rules you switch on or off and how far the loading got) in your own browser, so a reload or a closed tab does not lose it. A loading that was running comes back paused where it stopped. Your session is never sent anywhere, there is no account and no server-side storage; clearing the site data of your browser removes it. **New flight** in the header (with a confirmation) starts clean.
 
 ## Built with
 
